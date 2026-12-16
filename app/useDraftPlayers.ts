@@ -4,8 +4,10 @@ import { profileFor, type Form } from '../lib/personal'
 import type { Champ } from '../lib/search'
 import type { Data } from '../lib/stats'
 
-export function useDraftPlayers(enabled: boolean, slots: string[], list: Champ[], data: Data) {
-  const ids = useMemo(() => enabled ? slots.filter(Boolean) : [], [enabled, slots])
+export function useDraftPlayers(enabled: boolean, slots: string[], side: string, list: Champ[], data: Data) {
+  const ids = useMemo(() => enabled
+    ? (side === 'B' ? [...slots.slice(5), ...slots.slice(0,5)] : slots).filter(Boolean)
+    : [], [enabled, slots, side])
   const { results, refresh } = useProfiles(ids, '')
   const [forms, setForms] = useState(new Map<string, Form | null>())
   const [readyAt, schedule] = useState(0)

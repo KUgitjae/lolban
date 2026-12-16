@@ -43,3 +43,29 @@ test('최근 경기 중복·다시하기·타 서버 제외, 해당 계정의 �
   const res = await POST(new Request('http://localhost/api/form',{method:'POST',body:JSON.stringify({id:'Test#AB'})}))
   assert.deepEqual(await res.json(),{games:[{championId:2,role:3,win:true}]})
 })
+
+test('상대만 배정해도 동일 숙련도라면 높은 티어를 먼저 저격하고 이미 나온 라인은 제외', () => {
+  const top = {name:'Top#AB',tier:'SILVER',pools:{'Garen:0':5}}
+  const adc = {name:'Bot#CD',tier:'MASTER',pools:{'Ashe:3':5}}
+  const foes = [top,undefined,undefined,adc]
+  const bans = recommend(champs,data,{},[],[],[],[],foes,true)
+  assert.equal(bans[0].target?.name,adc.name)
+  assert.equal(bans[1].target?.name,top.name)
+  assert.ok(bans[0].short.includes('저격'))
+  const later = recommend(champs,data,{},['Jinx'],[],[{id:'Jinx',role:3}],[],foes,true)
+  assert.equal(later[0].id,'Garen')
+  assert.ok(later.every(x => x.r !== 3))
+  const mirrored = recommend(champs,data,{},[],[],[],[undefined,undefined,undefined,adc],foes,true)
+  assert.equal(mirrored[0].id,'Garen')
+  assert.equal(mirrored.find(x=>x.id==='Ashe')?.target,undefined)
+})
+
+test('티어 단독은 저격 근거가 아니며 선점은 상대 라인이 열렸을 때만 적용', () => {
+  const ranked = {name:'Bot#AB',tier:'CHALLENGER',pools:{}}
+  const noMain = recommend(champs,data,{},[],[],[],[],[undefined,undefined,undefined,ranked],true)
+  assert.ok(noMain.every(x=>!x.target && x.short))
+  const first = recommend(champs,data,{},[],[],[],[],them,false,3)
+  assert.equal(first.find(x=>x.id==='Ashe')?.target?.name,other.name)
+  const later = recommend(champs,data,{},['Jinx'],[],[{id:'Jinx',role:3}],[],them,false,3)
+  assert.ok(later.every(x=>!x.target))
+})

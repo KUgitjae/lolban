@@ -1,4 +1,4 @@
-import { pressure, type Profile } from './personal.ts'
+import { signature, pressure, type Profile } from './personal.ts'
 import { infer, suits, tactical } from './tactics.ts'
 import { roles, weights, banWeights } from './config.ts'
 import type { Champ } from './search.ts'
@@ -26,6 +26,7 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
   const chars = new Map(list.map(c => [c.id, c]))
   const openAllies = ours.map((p,r) => ally.some(x => x.role === r) ? undefined : p)
   const targets = openAllies.flatMap((p, r) => Object.entries(p?.pools || {}).filter(([k, v]) => k.endsWith(':' + r) && v >= 4).map(([k]) => k))
+  const openEnemies = theirs.map((p,r) => enemy.some(x => x.role === r) ? undefined : p)
   const rivals = ban ? ally : enemy
   const friends = ban ? enemy : ally
   const unknown = rivals.filter(p => p.role < 0)
@@ -38,8 +39,8 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
         const k = key(p.id,r)
         const n = base[k]?.n || 0
         if (!n) return []
-        const main = (opponent?.pools[k] || 0) >= 4 || (opponent?.recent?.[k] || 0) >= 4
-        return [{id:p.id, k, weight:n * (main ? 2 : 1)}]
+        const main = signature(opponent, k)
+        return [{id:p.id, k, weight:n * (main ? 1 + main.power / 40 : 1)}]
       })
     }
     const unresolved = possibilities(unknown)
@@ -50,6 +51,8 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
     if (focus >= 0 && r !== focus) continue
     const id = c.id, k = key(id, r), s: Stat | undefined = base[k]
     const player = (ban ? theirs : ours)[r]
+    const threat = signature(openEnemies[r], k)
+    const protectedPick = ban && openAllies.some((p,i) => signature(p, key(id,i)))
     const level = player?.pools[k]
     const form = player?.recent?.[k] || 0
     const proN = pc[k] || 0
@@ -107,7 +110,7 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
       if (fixed && counter > 0) reasons.push('우리 ' + (names.get(fixed.id) || fixed.id) + ' 카운터 차단')
       const w = banWeights
       score = (w.enemy * skill + w.protect * clamp(50 + protect * 600) + w.deny * clamp(50 + syn * 600) + w.pro * professional + w.meta * (meta * .6 + clamp(300 * br) * .4)) / 100
-      if (openAllies.some((p,i) => (p?.pools[key(id,i)] || 0) >= 4 || (p?.recent?.[key(id,i)] || 0) >= 4)) { score -= 10; reasons.push('아군 주력 챔피언 보호 −10점') }
+      if (protectedPick) { score -= 10; reasons.push('아군 주력 챔피언 보호 −10점') }
     } else {
       const tags = ally.flatMap(p => chars.get(p.id)?.tags || [])
       for (const [tag, label] of [['Tank', '전방'], ['Support', '보호·CC 후보'], ['Mage', '마법 피해 후보']]) {
@@ -149,10 +152,25 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
       score+=Math.min(6,(recent+(ban?bans*1.5:0))*32/(live.games+12))
       reasons.push('최근 '+live.games+'전 · 해당 라인 '+recent+'픽 / '+bans+'밴')
     }else if(!s && !pn)reasons.push('역할 기반 추정 · 랭크 표본 없음')
+    const target = threat && !protectedPick ? threat : undefined
+    if (threat) {
+      const action = protectedPick ? '양 팀 주력 중복' : ban ? '저격 밴' : '상대 주력 선점'
+      reasons.push([action, threat.name, threat.tier, threat.evidence].filter(Boolean).join(' · '))
+      if (!ban) score += threat.power * (level || form ? .12 : .05)
+    }
+    const short = protectedPick ? '우리 주력 보호' :
+      target ? (ban ? '저격 · ' : '선점 · ') + target.name.split('#')[0] :
+      fixed && counter > .015 ? (names.get(fixed.id) || fixed.id) + (ban ? ' 보호' : ' 카운터') :
+      level || form ? (level ? '숙련 챔피언' : '최근 플레이') :
+      tactic.reasons.length > 1 ? tactic.reasons[1] :
+      tier ? 'KR ' + tier + '티어' :
+      syn > .01 ? (ban ? '시너지 차단' : '아군 시너지') :
+      tactic.bonus ? (tactic.reasons[0].split(' · ')[1] || '').split(' / ')[0] + (ban ? ' 차단' : ' 보완') :
+      roles[r] + (ban ? ' 선택지 견제' : ' 자리 확보')
     const estimate = !ban && s?.n >= 100 ? clamp((wr + .6 * counter + .4 * syn) * 100) : null
     const n = Math.round(Math.min(s?.n || 0, ...samples))
     const category = ban ? '밴' : counter > .015 ? '카운터' : balance > 50 ? '조합 보완' : s && s.n < .02 * data.games ? '깜짝픽' : '안정적'
-    candidates.push({ id, r, tier, personal: Boolean(level || form), score: clamp(score), reasons, estimate, n, category, delta: null as number | null })
+    candidates.push({ id, r, tier, target, short, personal: Boolean(level || form), score: clamp(score), reasons, estimate, n, category, delta: null as number | null })
   }
   for (const r of free) {
     const options = candidates.filter(x => x.r === r && x.estimate !== null)
@@ -160,6 +178,12 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
     const total = options.reduce((a, x) => a + count(x), 0)
     const avg = options.reduce((a, x) => a + count(x) * x.estimate!, 0) / (total || 1)
     for (const x of options) x.delta = x.estimate! - avg
+  }
+  // A supported target outranks generic bans. Keep tactical scores for ordering peers.
+  if (ban && candidates.some(x => x.target)) {
+    for (const x of candidates) {
+      x.score = x.target ? 60 + .27 * x.target.power + .13 * x.score : .59 * x.score
+    }
   }
   const seen = new Set<string>()
   return candidates.sort((a, b) => b.score - a.score).filter(x => !seen.has(x.id) && seen.add(x.id)).slice(0, 10)

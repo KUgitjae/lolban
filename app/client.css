@@ -152,3 +152,22 @@ aside,article{border-radius:2px}
 .blue-first,.personal-status{color:#90ccff}
 .personal-star{color:#f6cf77;margin-left:2px}
 .retry-profile{margin-left:6px;padding:2px 5px;color:#ffc2a0;font-size:11px}
+.draft-read{--accent:#66e2d2;margin-bottom:8px;border:1px solid #234857;border-left:3px solid var(--accent);background:linear-gradient(105deg,#103039,#0a1725);padding:8px 12px;border-radius:6px}
+.draft-read.targeted{--accent:#ff9179;border-color:#744151;border-left-color:var(--accent);background:linear-gradient(112deg,#341d2b,#101929 80%)}
+.read-head,.read-target,.read-path{display:flex;align-items:center;flex-wrap:wrap;gap:3px 10px;overflow-wrap:anywhere}
+.read-head{font-size:14px;font-weight:700}
+.read-head b,.read-target em{font-size:12px;color:var(--accent);font-style:normal}
+.read-target{margin:4px 0;font-size:13px;color:#ffdac8}
+.read-target em{border:1px solid #ff917955;padding:0 5px;border-radius:4px}
+.read-path{margin-top:3px;color:#b4c8db;font-size:11px;justify-content:space-between}
+.ranking .signature{border-color:#aa5960;background:linear-gradient(160deg,#392334,#101e2a)}
+.ranking .why{grid-column:1/-1;max-width:100%;min-width:0;font-size:11px;color:#9ed8d2;text-overflow:ellipsis;white-space:nowrap;overflow:hidden}
+.signature .why{color:#ffad99}
+.ranking .runner{row-gap:0}
+.ranking .runner .why{grid-column:2/-1}
+.ranking button:hover:enabled{border-color:#f1cf94;background:#23334a}
+@media(max-width:600px){
+.draft-read{padding:6px 8px}
+.read-head,.read-target{font-size:12px}
+.ranking .why{font-size:10px}
+}

@@ -2,6 +2,7 @@
 import { seedMembers } from '../lib/members'
 import Members, { riotId } from './Members'
 import { useDraftPlayers } from './useDraftPlayers'
+import DraftRead from './DraftRead'
 import Home from './Home'
 import { coverage, suits, infer } from '../lib/tactics'
 
@@ -86,7 +87,7 @@ export default function Page() {
   const remaining = (side: string) => roles.map((_, i) => i).filter(i => !lineup(side).some(p => p.role === i))
   const availableRoles = remaining(ban ? other : d.side)
   const selectedRole = availableRoles.includes(focus) ? focus : -1
-  const personal = useDraftPlayers(tab === 0, slots, list, data)
+  const personal = useDraftPlayers(tab === 0, slots, d.side, list, data)
   const players = (side: string) => side === 'B' ? personal.players.slice(0,5) : personal.players.slice(5)
   const rec = useMemo(() => tab===0 && mine ? recommend(list, data, pro, used, team(d, d.side), team(d, other), players(d.side), players(other), ban, selectedRole,hasMeta ? undefined : live) : [], [list, data, pro, state, selectedRole,live,tab,personal.players])
   function configure(change: Partial<Draft>) {
@@ -170,19 +171,21 @@ export default function Page() {
  const free=remaining(s).map(i=>roles[i])
  return <div key={s} className={s}><b>{s===d.side?'우리':'상대'} · {s==='B'?'블루':'레드'}</b> {tags.join(' · ')||'역할 미확정'}<small>남은 라인 추정　{free.join(' / ')||'없음'}</small></div>
  })}</div><div className="board">{panel(d.side)}<div className="center">
+        <DraftRead draft={d} best={rec[0]} name={name} ours={remaining(d.side)} theirs={remaining(other)} />
         {turn ? <>{mine && <><div className="flex justify-between items-center"><h3>{ban ? '밴' : '픽'} 추천 TOP 10</h3><select aria-label="추천 라인" value={selectedRole} onChange={e => target(+e.target.value)}>
             <option value={-1}>{ban ? '상대' : '우리'} 남은 라인</option>
             {availableRoles.map(i => <option key={i} value={i}>{roles[i]}</option>)}
           </select></div>
           <div className="ranking">{rec.map((x, i) => {
             const detail = [x.category, '신뢰 ' + confidence(x.n), ...x.reasons].join(' · ')
-            return <button key={x.id} className={i < 3 ? 'podium' : 'runner'} title={detail}
-              aria-label={`${i+1}위 ${name(x.id)} ${roles[x.r]} ${ban ? '밴' : '픽'}`} onClick={() => choose(x.id)}>
+            return <button key={x.id} className={(i < 3 ? 'podium' : 'runner') + (x.target ? ' signature' : '')} title={detail}
+              aria-label={`${i+1}위 ${name(x.id)} ${roles[x.r]} ${ban ? '밴' : '픽'} · ${x.short}`} onClick={() => choose(x.id)}>
               <span className="rank">{i+1}</span>
               {i < 3 && <Portrait c={champ(x.id)} v={v} />}
               <b>{name(x.id)}</b>
               <span className="lane">{roles[x.r]} {x.tier && <em>{x.tier}</em>}{x.personal && <span className="personal-star" aria-label="배정 멤버 주력">★</span>}</span>
               <span className="points">{x.score.toFixed(1)}</span>
+              <span className="why">{x.short}</span>
             </button>
           })}</div>
           {rec.length ? <details className="evidence"><summary>추천 근거 {rec.some(x => x.personal) && '· ★ 배정 멤버 주력'} · 점수는 승률이 아닙니다</summary>
