@@ -67,7 +67,12 @@ export default function Page() {
   }, [tab])
   const used = d.history.map(x => x.id)
   const other = d.side === 'B' ? 'R' : 'B'
-  const rec = useMemo(() => tab===0 && mine ? recommend(list, data, pro, used, team(d, d.side), team(d, other), [], [], ban, focus,hasMeta ? undefined : live) : [], [list, data, pro, state, focus,live,tab])
+  const lineups = { B: infer(team(d,'B'), data), R: infer(team(d,'R'), data) }
+  const lineup = (side: string) => side === 'B' ? lineups.B : lineups.R
+  const remaining = (side: string) => roles.map((_, i) => i).filter(i => !lineup(side).some(p => p.role === i))
+  const availableRoles = remaining(ban ? other : d.side)
+  const selectedRole = availableRoles.includes(focus) ? focus : -1
+  const rec = useMemo(() => tab===0 && mine ? recommend(list, data, pro, used, team(d, d.side), team(d, other), [], [], ban, selectedRole,hasMeta ? undefined : live) : [], [list, data, pro, state, selectedRole,live,tab])
   function configure(change: Partial<Draft>) {
     const next = { ...d, ...change, history: [] }
     if (!order(next)) return alert('각 팀 밴 수와 5픽을 확인하세요.')
@@ -75,7 +80,7 @@ export default function Page() {
   }
   function choose(id: string) {
     const next = move(d, id)
-    if (mine && !ban && focus >= 0 && next !== d && !team(d, d.side).some(p => p.role === focus)) {
+    if (mine && !ban && selectedRole >= 0 && next !== d && !team(d, d.side).some(p => p.role === focus)) {
       next.history[next.history.length - 1].role = focus
     }
     update(next)
@@ -90,7 +95,7 @@ export default function Page() {
       {roles.map((_, i) => {
         const p = picks[i]
         return <div key={i} className={'slot ' + (turn === side && i === picks.length ? 'active' : '')}><Portrait c={champ(p?.id)} v={v} />
-          {p ? <div>{name(p.id)}<select aria-label={name(p.id) + ' 포지션'} value={p.role} onChange={e => update({ ...d, history: d.history.map(x => x === p ? { ...x, role: +e.target.value } : x) })}><option value={-1}>미확정</option>{roles.map((r, j) => <option key={r} value={j} disabled={picks.some(x => x !== p && x.role === j)}>{r}</option>)}</select></div> : <span>픽 {i + 1}</span>}</div>
+          {p ? <div>{name(p.id)}<select aria-label={name(p.id) + ' 포지션'} value={p.role} onChange={e => update({ ...d, history: d.history.map(x => x === p ? { ...x, role: +e.target.value } : x) })}><option value={-1}>{lineup(side)[i].role < 0 ? '미확정' : roles[lineup(side)[i].role] + ' 추정'}</option>{roles.map((r, j) => <option key={r} value={j} disabled={picks.some(x => x !== p && x.role === j)}>{r}</option>)}</select></div> : <span>픽 {i + 1}</span>}</div>
       })}</aside>
   }
   function teamRate(side: string) {
@@ -139,10 +144,13 @@ export default function Page() {
       <div className="analysis">{['B','R'].map(s=>{
  const picks=team(d,s)
  const tags=coverage(picks)
- const free=roles.filter((_,i)=>!infer(picks,data).some(p=>p.role===i))
- return <div key={s} className={s}><b>{s==='B'?'블루':'레드'}</b> {tags.join(' · ')||'역할 미확정'}<small>남은 라인 추정　{free.join(' / ')||'없음'}</small></div>
+ const free=remaining(s).map(i=>roles[i])
+ return <div key={s} className={s}><b>{s===d.side?'우리':'상대'} · {s==='B'?'블루':'레드'}</b> {tags.join(' · ')||'역할 미확정'}<small>남은 라인 추정　{free.join(' / ')||'없음'}</small></div>
  })}</div><div className="board">{panel('B')}<div className="center">
-        {turn ? <>{mine && <><div className="flex justify-between items-center"><h3>{ban ? '밴' : '픽'} 추천 TOP 10</h3>{!ban && <select aria-label="추천 라인" value={focus} onChange={e => target(+e.target.value)}><option value={-1}>전체 라인</option>{roles.map((r, i) => <option key={r} value={i}>{r}</option>)}</select>}</div>
+        {turn ? <>{mine && <><div className="flex justify-between items-center"><h3>{ban ? '밴' : '픽'} 추천 TOP 10</h3><select aria-label="추천 라인" value={selectedRole} onChange={e => target(+e.target.value)}>
+            <option value={-1}>{ban ? '상대' : '우리'} 남은 라인</option>
+            {availableRoles.map(i => <option key={i} value={i}>{roles[i]}</option>)}
+          </select></div>
           <div className="ranking">{rec.map((x, i) => {
             const detail = [x.category, '신뢰 ' + confidence(x.n), ...x.reasons].join(' · ')
             return <button key={x.id} className={i < 3 ? 'podium' : 'runner'} title={detail}
@@ -158,12 +166,20 @@ export default function Page() {
             {rec.map(x => <p key={x.id}><b>{name(x.id)}</b> · {x.category} · {x.reasons.join(' · ')}
               {x.estimate !== null && ' · 추정 ' + x.estimate.toFixed(1) + '%'}</p>)}
           </details> : <p>이 라인의 후보가 없습니다. 전체 라인을 확인하세요.</p>}</>}
-          <Grid list={focus < 0 || !mine || ban ? list : list.filter(c => suits(c.id,focus)||live?.base?.[c.id+':'+focus]?.n||data.base?.[c.id + ':' + focus]?.n >= 30)} v={v} used={used} choose={choose} /></> : <article>
+          <Grid list={selectedRole < 0 || !mine ? list : list.filter(c => suits(c.id,selectedRole)||live?.base?.[c.id+':'+selectedRole]?.n||data.base?.[c.id + ':' + selectedRole]?.n >= 30)} v={v} used={used} choose={choose} /></> : <article>
           {['B', 'R'].map(s => <p className="whitespace-pre-line" key={s}>{summary(s)}</p>)}
           <button onClick={image}>이미지 저장</button>
           {[true, false].map(win => <button key={String(win)} onClick={() => { save({ ...state, games: [{ date: new Date().toLocaleString('ko'), win, draft: d }, ...games] }); open(3) }}>{win ? '승리' : '패배'} 기록</button>)}</article>}
       </div>{panel('R')}</div></>}
-    {tab === 1 && <><Members version={v} ids={members} change={ids => save({
+    {tab === 1 && <><Members assignments={members.map(id => {
+      const slot = slots.indexOf(id)
+      if (slot < 0) return '현재 밴픽 미배정'
+      const side = slot < 5 ? 'B' : 'R'
+      const role = slot % 5
+      const pick = lineup(side).find(p => p.role === role)
+      return [side === d.side ? '우리' : '상대', side === 'B' ? '블루' : '레드', roles[role],
+        pick ? name(pick.id) + (team(d, side).some(p => p.role === role) ? ' 확정' : ' 추정') : '픽 대기'].join(' · ')
+    })} version={v} ids={members} change={ids => save({
       ...state, members: ids, slots: slots.map(id => ids.includes(id) ? id : '')
     })} /><div className="tools"><button onClick={() => open(0)}>밴픽으로</button></div></>}
     {tab === 2 && <Scout members={members} version={v} list={list} data={data} pro={pro} />}

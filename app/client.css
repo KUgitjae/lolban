@@ -109,3 +109,7 @@ aside,article{border-radius:2px}
 .riot-menu :is(img,i){flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:#40547b;color:#deebff;font-style:normal}
 .riot-menu mark{background:none;color:#ff6478}
 .riot-menu em,.riot-menu small{font-weight:400;color:#b3b7cb;font-style:normal}
+.member-row .member-name{flex:1;min-width:0;text-align:left;background:transparent;border:0;color:#f2d59a;font-size:16px;padding:9px 0}
+.member-name:hover:enabled{color:white}
+.member-info{display:flex;align-items:center;gap:12px;padding:14px;background:#0a1624;overflow-wrap:anywhere}
+.member-info img{border-radius:50%}

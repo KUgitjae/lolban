@@ -29,15 +29,19 @@ export default function Scout({ list, data, pro, members, version }: { members: 
       try {
         const res = await fetch('/api/scout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, role }) })
         const v = await res.json()
-        if(v.rows)persist([...new Set([...ids,...saved])].slice(0,12));set(v.rows || []); say(v.error || '')
+        if (v.rows) {
+          persist([...new Set([...ids,...saved])].slice(0,12))
+          try { sessionStorage.setItem('lolban-players', JSON.stringify(v.players || [])) } catch {}
+        }
+        set(v.rows || []); say(v.error || '')
       } catch { say('서버 연결 실패') }
     }}>
       {['나', '맞라이너'].map((x,i) => <RiotInput key={x} label={x} version={version} ids={members} value={fields[i]}
         change={id => { fill(fields.map((s,j) => i===j ? id : s)); set([]) }} disabled={msg === '조회 중…'} />)}
       <select aria-label="분석 라인" value={role} disabled={msg === '조회 중…'} onChange={e => { line(+e.target.value); set([]) }}>{roles.map((r, i) => <option key={r} value={i}>{r}</option>)}</select>
       <button disabled={msg === '조회 중…'}>비교하기</button></form>
-    <p>조회에 성공한 ID 12개를 이 브라우저에 저장하고, 다음에 내 ID를 자동 입력합니다.</p>
-    {saved.length>0&&<button onClick={()=>{persist([]);fill(['','']);set([])}}>저장 ID 지우기</button>}<p>{msg}</p>
+    <p>조회에 성공한 ID 12개를 이 브라우저에 저장하고, 최근 분석 경기 참가자 ID는 이 탭에서 자동완성에 사용합니다.</p>
+    {saved.length>0&&<button onClick={()=>{persist([]);sessionStorage.removeItem('lolban-players');fill(['','']);set([])}}>저장 ID 지우기</button>}<p>{msg}</p>
     {rows.map((arr, i) => <section key={i}><h3>{i ? '상대' : '나'} · {arr.length}경기</h3>{freq(arr).map(id => {
       const x = arr.filter(a => a.id === id)
       const avg = (k: 'k' | 'd' | 'a' | 'cs') => (x.reduce((s, t) => s + t[k], 0) / x.length).toFixed(1)

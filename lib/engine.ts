@@ -26,14 +26,14 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
   const targets = ours.flatMap((p, r) => Object.entries(p?.pools || {}).filter(([k, v]) => k.endsWith(':' + r) && v >= 4).map(([k]) => k))
   const candidates = []
   for (const c of available) for (const r of free) {
-    if (!ban && focus >= 0 && r !== focus) continue
+    if (focus >= 0 && r !== focus) continue
     const id = c.id, k = key(id, r), s: Stat | undefined = base[k]
     const level = (ban ? theirs : ours)[r]?.pools[k]
     const proN = pc[k] || 0
     const recent=live?.base?.[k]?.n||0
     const bans=live?.bans?.[id]||0
     if (!level && !proN && !recent && !suits(id,r) && (!s || s.n < 30)) continue
-    const reasons: string[] = []
+    const reasons = [(ban ? '상대' : '우리') + ' 남은 라인 · ' + roles[r]]
     const wr = smooth(s, .5, 200)
     if (level) reasons.push((ban ? '상대 ' : '') + (ban ? theirs : ours)[r].name + ' 숙련 ' + level + '/5')
     if (s && s.n>=30) reasons.push('기본 ' + pct(wr) + ' · ' + Math.round(s.n) + '전 · 픽 ' + pct(s.n / (2 * data.games)) + ' · 밴 ' + pct((data.bans[id] || 0) / data.games))
@@ -82,8 +82,9 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
     const professional = pro.games ? clamp(100 * pn / pro.games) : 50
     let score = 0, balance = 50
     if (ban) {
-      const protect = Math.max(0, ...targets.filter(x => x.endsWith(':' + r)).map(x => lift(x, false)))
+      const protect = Math.max(0, fixed ? counter : 0, ...targets.filter(x => x.endsWith(':' + r)).map(x => lift(x, false)))
       const br = (data.bans?.[id] || 0) / (data.games || 1)
+      if (fixed && counter > 0) reasons.push('우리 ' + (names.get(fixed.id) || fixed.id) + ' 카운터 차단')
       const w = banWeights
       score = (w.enemy * skill + w.protect * clamp(50 + protect * 600) + w.deny * clamp(50 + syn * 600) + w.pro * professional + w.meta * (meta * .6 + clamp(300 * br) * .4)) / 100
       if (ours[r]?.pools[k] >= 4) { score -= 10; reasons.push('아군 주력 챔피언 보호 −10점') }

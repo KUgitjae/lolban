@@ -2,7 +2,8 @@ import { riot } from '../../../scripts/riot.ts'
 
 let next = 0
 export async function POST(req: Request) {
-  const id = (await req.json().catch(() => null))?.id
+  const body = await req.json().catch(() => null)
+  const id = body?.id
   if (typeof id !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N} ]{1,29}#[\p{L}\p{N}]{2,10}$/u.test(id))
     return Response.json({}, { status: 400 })
   if (!process.env.RIOT_API_KEY || process.env.ENABLE_SCOUT !== 'true')
@@ -12,7 +13,16 @@ export async function POST(req: Request) {
   try {
     const account = await riot('/riot/account/v1/accounts/by-riot-id/' + id.split('#').map(encodeURIComponent).join('/'))
     const profile = await riot('/lol/summoner/v4/summoners/by-puuid/' + encodeURIComponent(account.puuid), true)
+    let ranked: string | undefined
+    if (body.details === true) {
+      try {
+        const entries = await riot('/lol/league/v4/entries/by-puuid/' + encodeURIComponent(account.puuid), true)
+        const solo = entries.find((x: { queueType: string }) => x.queueType === 'RANKED_SOLO_5x5')
+        ranked = solo ? `${solo.tier} ${solo.rank} · ${solo.leaguePoints} LP · ${solo.wins}승 ${solo.losses}패` : '배치 전 또는 기록 없음'
+      } catch { ranked = '조회 불가' }
+    }
     return Response.json({
+      ranked,
       id: account.gameName + '#' + account.tagLine,
       icon: profile.profileIconId, level: profile.summonerLevel
     })

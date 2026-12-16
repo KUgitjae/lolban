@@ -1,27 +1,27 @@
 import { useEffect, useId, useState } from 'react'
 
-type Profile = { id: string, icon?: number, level?: number, source: string }
+import { suggestions, type Candidate } from '../lib/suggestions'
 type Props = {
   value: string, change: (id: string) => void, label: string, ids: string[],
   version: string, disabled?: boolean
 }
-const fold = (s: string) => s.normalize().toLowerCase().replace(/\s/g, '')
-
 export default function RiotInput({ value, change, label, ids, version, disabled }: Props) {
   const list = useId()
   const [open, show] = useState(false)
   const [active, select] = useState(-1)
   const [recent, remember] = useState<string[]>([])
-  const [remote, update] = useState<Profile>()
+  const [remote, update] = useState<Candidate>()
   const [message, report] = useState('')
   const [composing, compose] = useState(false)
   const query = value.trim().normalize()
-  const key = fold(query)
+  const [games, setGames] = useState<string[]>([])
   const target = query.includes('#') ? query : query + '#KR1'
 
   useEffect(() => {
     if (!open) return
     try {
+      const games = JSON.parse(sessionStorage.getItem('lolban-players') || '[]')
+      if (Array.isArray(games)) setGames(games.filter(x => typeof x === 'string'))
       const saved = JSON.parse(localStorage.getItem('lolban-scout-ids') || '[]')
       if (Array.isArray(saved)) remember(saved.filter(x => typeof x === 'string'))
     } catch { remember([]) }
@@ -42,20 +42,14 @@ export default function RiotInput({ value, change, label, ids, version, disabled
         if (res.ok) {
           select(-1); update({ ...data, source: 'KR' })
           report('')
-        } else report(res.status === 404 ? '일치하는 KR 계정 없음 · 태그를 확인하세요' :
-          res.status === 429 ? '조회 제한 · 잠시 후 다시 입력하세요' : '실시간 조회 불가 · 저장된 ID만 검색합니다')
+        } else report(res.status === 404 ? '해당 태그의 KR 계정 없음 · 다른 태그를 확인하세요' :
+          res.status === 429 ? '조회 제한 · 잠시 후 다시 입력하세요' : '실시간 조회 불가 · 브라우저 기록에서 검색')
       } catch { if (!controller.signal.aborted) report('실시간 조회 실패') }
     }, 550)
     return () => { clearTimeout(timer); controller.abort() }
   }, [target, value, open, composing])
 
-  const options = new Map<string, Profile>()
-  for (const id of [...ids, ...recent]) {
-    if (fold(id).includes(key)) options.set(fold(id), { id, source: ids.includes(id) ? '저장된 멤버' : '최근 조회' })
-  }
-  if (remote) options.set(fold(remote.id), remote)
-  const rank = (item: Profile) => item === remote ? -1 : fold(item.id).indexOf(key)
-  const rows = [...options.values()].sort((a,b) => rank(a) - rank(b)).slice(0, 5)
+  const rows = suggestions(query, ids, recent, games, remote)
   const visible = open && !!(query || rows.length)
   function close() { show(false); select(-1) }
   function pick(id: string) { change(id); close() }
@@ -82,7 +76,7 @@ export default function RiotInput({ value, change, label, ids, version, disabled
         }
       }} />
     {visible && <div className="riot-menu">
-      <small>소환사 프로필 · 태그 생략 시 #KR1 조회</small>
+      <small>이름·초성 검색 · 실시간 조회 기본 태그 #KR1</small>
       <div id={list} role="listbox" aria-label="Riot ID 후보">
         {rows.map((item, i) => {
           const [name, tag] = item.id.split('#')

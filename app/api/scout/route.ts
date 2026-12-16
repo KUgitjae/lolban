@@ -28,7 +28,14 @@ export async function POST(req: Request) {
       }
       rows.push(result)
     }
-    return Response.json({ rows })
+    const players = new Set<string>()
+    for (const match of cache.values()) {
+      for (const p of match.participants) {
+        const { riotIdGameName, riotIdTagline } = p as typeof p & { riotIdGameName?: string, riotIdTagline?: string }
+        if (riotIdGameName && riotIdTagline) players.add(riotIdGameName + '#' + riotIdTagline)
+      }
+    }
+    return Response.json({ rows, players: [...players] })
   } catch (e) { return Response.json({ error: 'ID, API 키 및 호출 한도를 확인하세요. ' + (String(e).match(/HTTP \d+/)?.[0] || '') }, { status: 502 }) }
   finally { busy = false }
 }
