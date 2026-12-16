@@ -1,8 +1,8 @@
 import { sequence } from './config.ts'
 export type Pick = { id: string, role: number }
-export const initial = { mode: 0, n: 5, red: false, side: 'B', custom: sequence(0, 5, false, ''), history: [] as Pick[] }
+export const initial = { mode: 0, n: 5, side: 'B', custom: sequence(0, 5, ''), history: [] as Pick[] }
 export type Draft = typeof initial
-export const order = (d: Draft) => sequence(d.mode, d.n, d.red, d.custom)
+export const order = (d: Draft) => sequence(d.mode, d.n, d.custom)
 export function team(d: Draft, s: string) {
   return d.history.filter((_, i) => order(d)[i] === s)
 }
@@ -16,10 +16,10 @@ export function valid(d: Draft) {
     d.history.every((x, i) => typeof x.id === 'string' && x.id && d.history.findIndex(y => y.id === x.id) === i && Number.isInteger(x.role) && x.role >= -1 && x.role < 5)
 }
 
-// Saved slots are blue-first. Flip the color of every turn and both rosters together.
+// Saved slots are blue-first. Rosters follow their owners, while draft turns follow the colors.
 export function swapColors(draft: Draft, slots: string[]) {
   return {
-    draft: { ...draft, side: draft.side === 'B' ? 'R' : 'B', red: !draft.red },
+    draft: { ...draft, side: draft.side === 'B' ? 'R' : 'B' },
     slots: [...slots.slice(5), ...slots.slice(0, 5)]
   }
 }

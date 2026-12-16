@@ -1,9 +1,10 @@
+import { pressure, type Profile } from './personal.ts'
 import { infer, suits, tactical } from './tactics.ts'
 import { roles, weights, banWeights } from './config.ts'
 import type { Champ } from './search.ts'
 import type { Count, Data, Stat } from './stats.ts'
 import type { Pick } from './draft.ts'
-export type Profile = { name: string, pools: Record<string, number> }
+export type { Profile } from './personal.ts'
 export type Pro = { games?: number, counts?: Record<string, number>, sources?: string[] }
 export const smooth = (s?: Count, prior = .5, k = 100) => s ? (s.w + k * prior) / (s.n + k) : prior
 const clamp = (n: number) => Math.max(0, Math.min(100, n))
@@ -15,7 +16,7 @@ export function currentMeta(data: Data, version: string, now = Date.now()) {
   return data.currentOnly && data.games >= 300 && data.patch === version.split('.').slice(0, 2).join('.') && age >= 0 && age < 48 * 3600000
 }
 
-export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], ally: Pick[], enemy: Pick[], ours: Profile[], theirs: Profile[], ban: boolean, focus = -1, live?: Data) {
+export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], ally: Pick[], enemy: Pick[], ours: (Profile | undefined)[], theirs: (Profile | undefined)[], ban: boolean, focus = -1, live?: Data) {
   const base = data.base || {}, pairs = data.pairs || {}, pc = pro.counts || {}
   ally=infer(ally,data)
   enemy=infer(enemy,data)
@@ -23,19 +24,43 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
   const available = list.filter(c => !used.includes(c.id))
   const free = roles.map((_, i) => i).filter(i => !(ban ? enemy : ally).some(p => p.role === i))
   const chars = new Map(list.map(c => [c.id, c]))
-  const targets = ours.flatMap((p, r) => Object.entries(p?.pools || {}).filter(([k, v]) => k.endsWith(':' + r) && v >= 4).map(([k]) => k))
+  const openAllies = ours.map((p,r) => ally.some(x => x.role === r) ? undefined : p)
+  const targets = openAllies.flatMap((p, r) => Object.entries(p?.pools || {}).filter(([k, v]) => k.endsWith(':' + r) && v >= 4).map(([k]) => k))
+  const rivals = ban ? ally : enemy
+  const friends = ban ? enemy : ally
+  const unknown = rivals.filter(p => p.role < 0)
+  // Calculate each possible lane opponent's weight once per draft, not once per candidate.
+  const matchups = roles.map((_,r) => {
+    if (!free.includes(r) || rivals.some(p => p.role === r)) return []
+    const opponent = (ban ? ours : theirs)[r]
+    function possibilities(players: {id: string}[]) {
+      return players.flatMap(p => {
+        const k = key(p.id,r)
+        const n = base[k]?.n || 0
+        if (!n) return []
+        const main = (opponent?.pools[k] || 0) >= 4 || (opponent?.recent?.[k] || 0) >= 4
+        return [{id:p.id, k, weight:n * (main ? 2 : 1)}]
+      })
+    }
+    const unresolved = possibilities(unknown)
+    return unresolved.length ? unresolved : possibilities(available)
+  })
   const candidates = []
   for (const c of available) for (const r of free) {
     if (focus >= 0 && r !== focus) continue
     const id = c.id, k = key(id, r), s: Stat | undefined = base[k]
-    const level = (ban ? theirs : ours)[r]?.pools[k]
+    const player = (ban ? theirs : ours)[r]
+    const level = player?.pools[k]
+    const form = player?.recent?.[k] || 0
     const proN = pc[k] || 0
     const recent=live?.base?.[k]?.n||0
     const bans=live?.bans?.[id]||0
-    if (!level && !proN && !recent && !suits(id,r) && (!s || s.n < 30)) continue
+    if (!level && !form && !proN && !recent && !suits(id,r) && (!s || s.n < 30)) continue
     const reasons = [(ban ? '상대' : '우리') + ' 남은 라인 · ' + roles[r]]
     const wr = smooth(s, .5, 200)
-    if (level) reasons.push((ban ? '상대 ' : '') + (ban ? theirs : ours)[r].name + ' 숙련 ' + level + '/5')
+    if (player && (level || form)) {
+      reasons.push((ban ? '상대 ' : '우리 ') + player.name + ' · ' + (player.evidence?.[k] || '숙련 ' + level + '/5'))
+    }
     if (s && s.n>=30) reasons.push('기본 ' + pct(wr) + ' · ' + Math.round(s.n) + '전 · 픽 ' + pct(s.n / (2 * data.games)) + ' · 밴 ' + pct((data.bans[id] || 0) / data.games))
     const samples: number[] = []
     function lift(other: string, same: boolean, show = true) {
@@ -51,24 +76,19 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
       }
       return adjusted - prior
     }
-    const rivals = ban ? ally : enemy
     const fixed = rivals.find(p => p.role === r)
     let counter = 0
     if (fixed) counter = lift(key(fixed.id, r), false)
     else {
       let total = 0, weighted = 0
-      for (const p of rivals.filter(p => p.role < 0)) {
-        const x = key(p.id, r), n = base[x]?.n || 0
-        if (n) { weighted += n * lift(x, false, false); total += n }
-      }
-      if (!total) for (const a of available) {
-        const x = key(a.id, r), n = base[x]?.n || 0
-        if (n && a.id !== id) { weighted += n * lift(x, false, false); total += n }
+      for (const opponent of matchups[r]) {
+        if (opponent.id === id) continue
+        weighted += opponent.weight * lift(opponent.k, false, false)
+        total += opponent.weight
       }
       counter = weighted / (total || 1)
-      if (counter) reasons.push('미확정 상대 픽률 가중 상성 ' + (100 * counter).toFixed(2) + '%p')
+      if (counter) reasons.push('미확정 상대 픽률·주력 가중 상성 ' + (100 * counter).toFixed(2) + '%p')
     }
-    const friends = ban ? enemy : ally
     const combos = friends.map(p => {
       const role = p.role >= 0 ? p.role : roles.map((_, i) => i).sort((a, b) => (base[key(p.id, b)]?.n || 0) - (base[key(p.id, a)]?.n || 0))[0]
       return lift(key(p.id, role), true)
@@ -77,7 +97,7 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
     const proPair = friends.reduce((sum, p) => sum + (pc[id + '+' + p.id] || 0), 0)
     const pn = proN + proPair + (ban ? pc['ban:' + id] || 0 : 0)
     if (pn) reasons.push('프로 ' + pro.games + '경기 중 해당 라인 ' + proN + '픽 · 동반 픽 ' + proPair + '회' + (ban ? ' · ' + (pc['ban:' + id] || 0) + '밴' : ''))
-    const skill = level ? [0, 10, 35, 60, 85, 100][level] : (ban?theirs:ours)[r] ? 25 : 50
+    const skill = level ? [0, 10, 35, 60, 85, 100][level] : 50
     const meta = clamp(50 + (wr - .5) * 500)
     const professional = pro.games ? clamp(100 * pn / pro.games) : 50
     let score = 0, balance = 50
@@ -87,7 +107,7 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
       if (fixed && counter > 0) reasons.push('우리 ' + (names.get(fixed.id) || fixed.id) + ' 카운터 차단')
       const w = banWeights
       score = (w.enemy * skill + w.protect * clamp(50 + protect * 600) + w.deny * clamp(50 + syn * 600) + w.pro * professional + w.meta * (meta * .6 + clamp(300 * br) * .4)) / 100
-      if (ours[r]?.pools[k] >= 4) { score -= 10; reasons.push('아군 주력 챔피언 보호 −10점') }
+      if (openAllies.some((p,i) => (p?.pools[key(id,i)] || 0) >= 4 || (p?.recent?.[key(id,i)] || 0) >= 4)) { score -= 10; reasons.push('아군 주력 챔피언 보호 −10점') }
     } else {
       const tags = ally.flatMap(p => chars.get(p.id)?.tags || [])
       for (const [tag, label] of [['Tank', '전방'], ['Support', '보호·CC 후보'], ['Mage', '마법 피해 후보']]) {
@@ -104,6 +124,13 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
       const w = weights
       score = (w.mastery * skill + w.counter * clamp(50 + counter * 600) + w.balance * clamp(balance + Math.max(0, flex - 1) * 5) + w.synergy * clamp(50 + syn * 600) + w.pro * professional + w.base * meta) / 100
     }
+    if (level || form) {
+      const opponent = (ban ? ours : theirs)[r]
+      const gap = pressure(player, opponent)
+      const rankEffect = ban ? gap : -gap
+      score += form + rankEffect
+      if (gap) reasons.push(player?.tier + ' vs ' + opponent?.tier + ' · ' + (ban ? '상대 주력 위협' : '안정적인 숙련 픽') + ' ' + (rankEffect > 0 ? '+' : '') + rankEffect)
+    }
     const tactic=tactical(c,ban?enemy:ally,ban?ally:enemy,ban)
     score+=tactic.bonus
     reasons.push(...tactic.reasons)
@@ -118,14 +145,14 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
       score += (power - 35) * .4
       reasons.push('KR ' + tier + '티어 · 라인 ' + s.n + '픽')
     }
-    if(live?.games && (recent||bans)){
-      score+=Math.min(12,(recent+(ban?bans*1.5:0))*32/(live.games+12))
+    if(live?.games && (recent||(ban && bans))){
+      score+=Math.min(6,(recent+(ban?bans*1.5:0))*32/(live.games+12))
       reasons.push('최근 '+live.games+'전 · 해당 라인 '+recent+'픽 / '+bans+'밴')
     }else if(!s && !pn)reasons.push('역할 기반 추정 · 랭크 표본 없음')
     const estimate = !ban && s?.n >= 100 ? clamp((wr + .6 * counter + .4 * syn) * 100) : null
     const n = Math.round(Math.min(s?.n || 0, ...samples))
     const category = ban ? '밴' : counter > .015 ? '카운터' : balance > 50 ? '조합 보완' : s && s.n < .02 * data.games ? '깜짝픽' : '안정적'
-    candidates.push({ id, r, tier, score: clamp(score), reasons, estimate, n, category, delta: null as number | null })
+    candidates.push({ id, r, tier, personal: Boolean(level || form), score: clamp(score), reasons, estimate, n, category, delta: null as number | null })
   }
   for (const r of free) {
     const options = candidates.filter(x => x.r === r && x.estimate !== null)

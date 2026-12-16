@@ -15,11 +15,13 @@ export async function POST(req: Request) {
     const profile = await riot('/lol/summoner/v4/summoners/by-puuid/' + encodeURIComponent(account.puuid), true)
     type Mastery = { championId: number, championLevel: number, championPoints: number }
     let mains: Mastery[] | null | undefined
+    let tier: string | undefined
     let ranked: string | undefined
     if (body.details === true) {
       try {
         const entries = await riot('/lol/league/v4/entries/by-puuid/' + encodeURIComponent(account.puuid), true)
         const solo = entries.find((x: { queueType: string }) => x.queueType === 'RANKED_SOLO_5x5')
+        tier = solo?.tier
         ranked = solo ? `${solo.tier} ${solo.rank} · ${solo.leaguePoints} LP · ${solo.wins}승 ${solo.losses}패` : '배치 전 또는 기록 없음'
       } catch { ranked = '조회 불가' }
       try {
@@ -29,7 +31,7 @@ export async function POST(req: Request) {
       } catch { mains = null }
     }
     return Response.json({
-      ranked, mains,
+      ranked, mains, tier,
       id: account.gameName + '#' + account.tagLine,
       icon: profile.profileIconId, level: profile.summonerLevel
     })

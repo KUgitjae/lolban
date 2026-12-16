@@ -1,5 +1,6 @@
 'use client'
 import Members, { riotId } from './Members'
+import { useDraftPlayers } from './useDraftPlayers'
 import Home from './Home'
 import { coverage, suits, infer } from '../lib/tactics'
 
@@ -33,6 +34,11 @@ export default function Page() {
   useEffect(() => {
     try {
       const prev = JSON.parse(localStorage.getItem(key) ?? localStorage.getItem('lolban-v1') ?? 'null')
+      // Older custom orders could start red. Mirror the colors without dropping saved picks.
+      if (prev?.draft?.mode === 2 && /^\s*[rR]/.test(prev.draft.custom)) {
+        prev.draft.custom = prev.draft.custom.replace(/[brBR]/g, (x: string) => 'rbRB'['brBR'.indexOf(x)])
+        prev.draft.red = !prev.draft.red
+      }
       if (prev && valid(prev.draft) && Array.isArray(prev.members) && Array.isArray(prev.games) && Array.isArray(prev.slots) && prev.slots.length === 10) {
         // Older saves referenced profiles by index. Keep only usable Riot IDs.
         const names = prev.members.map((m: string | { name: string }) => typeof m === 'string' ? m : m?.name)
@@ -46,6 +52,12 @@ export default function Page() {
           assigned.add(member)
           return member
         })
+        if (prev.draft.red && prev.draft.history.length) {
+          prev.draft.side = prev.draft.side === 'B' ? 'R' : 'B'
+          slots.push(...slots.splice(0,5))
+          warn('이전 밴픽의 팀별 픽을 보존하기 위해 선시작 팀을 블루로 복원했습니다.')
+        }
+        delete prev.draft.red
         save({ ...prev, members: [...ids.values()], slots })
         write(prev.draft.custom)
       }
@@ -73,10 +85,12 @@ export default function Page() {
   const remaining = (side: string) => roles.map((_, i) => i).filter(i => !lineup(side).some(p => p.role === i))
   const availableRoles = remaining(ban ? other : d.side)
   const selectedRole = availableRoles.includes(focus) ? focus : -1
-  const rec = useMemo(() => tab===0 && mine ? recommend(list, data, pro, used, team(d, d.side), team(d, other), [], [], ban, selectedRole,hasMeta ? undefined : live) : [], [list, data, pro, state, selectedRole,live,tab])
+  const personal = useDraftPlayers(tab === 0, slots, list, data)
+  const players = (side: string) => side === 'B' ? personal.players.slice(0,5) : personal.players.slice(5)
+  const rec = useMemo(() => tab===0 && mine ? recommend(list, data, pro, used, team(d, d.side), team(d, other), players(d.side), players(other), ban, selectedRole,hasMeta ? undefined : live) : [], [list, data, pro, state, selectedRole,live,tab,personal.players])
   function configure(change: Partial<Draft>) {
     const next = { ...d, ...change, history: [] }
-    if (!order(next)) return alert('각 팀 밴 수와 5픽을 확인하세요.')
+    if (!order(next)) return alert('블루로 시작하고 각 팀 밴 수와 5픽을 확인하세요.')
     if (!used.length || confirm('현재 드래프트를 초기화할까요?')) { write(next.custom); update(next) }
   }
   function choose(id: string) {
@@ -129,14 +143,21 @@ export default function Page() {
     <div className="notice">{warning} {error ? '챔피언 다운로드 실패 · 연결 후 새로고침' : !v ? '챔피언 불러오는 중…' :
       hasMeta ? data.source + ' · 패치 ' + data.patch + ' · ' + data.games + '경기 · ' + new Date(data.collectedAt!).toLocaleDateString('ko-KR') + ' 집계 · 자체 티어'
       : '현 패치 300경기 이상 최신 집계 없음 · ' + (live?.games ? '최근 KR ' + live.games + '경기 참고' : '역할·조합 기반 추천')}
-      {pro.games ? ' · 프로 ' + pro.games + '경기' : ''}</div>
+      {pro.games ? ' · 프로 ' + pro.games + '경기' : ''}
+      {personal.status && <span className="personal-status"> · {personal.status}</span>}
+      {!!personal.failed.length && <button className="retry-profile" title={personal.failed.join(', ')} onClick={personal.retry}>조회 실패 {personal.failed.length}명 · 재시도</button>}
+    </div>
     {tab === 0 && <>
       <div className="tools">
         <button onClick={() => open(1)}>멤버 관리 · {members.length}명</button>
-        <select aria-label="우리 진영" value={d.side} onChange={() => save(s => ({ ...s, ...swapColors(s.draft, s.slots) }))}><option value="B">우리 블루</option><option value="R">우리 레드</option></select>
-        <select aria-label="순서" value={d.mode} onChange={e => configure({ mode: +e.target.value, custom: sequence(0, d.n, false, '') })}>{presets.map((x, i) => <option key={i} value={i}>{x}</option>)}</select>
-        <button onClick={() => configure({ n: 8 - d.n, custom: sequence(0, 8 - d.n, false, '') })}>{d.n}밴</button>
-        <button onClick={() => configure({ red: !d.red })}>{d.red ? '레드' : '블루'} 선시작</button>
+        <select aria-label="우리 진영" value={d.side} onChange={() => {
+          if (used.length && !confirm('멤버는 팀을 따라 이동하고 진행된 밴픽은 기존 색상에 남습니다. 진영을 바꿀까요?')) return
+          target(-1)
+          save(s => ({ ...s, ...swapColors(s.draft, s.slots) }))
+        }}><option value="B">우리 블루</option><option value="R">우리 레드</option></select>
+        <select aria-label="순서" value={d.mode} onChange={e => configure({ mode: +e.target.value, custom: sequence(0, d.n, '') })}>{presets.map((x, i) => <option key={i} value={i}>{x}</option>)}</select>
+        <button onClick={() => configure({ n: 8 - d.n, custom: sequence(0, 8 - d.n, '') })}>{d.n}밴</button>
+        <small className="blue-first">블루 선시작</small>
         <button disabled={!used.length} onClick={undo}>↶ 되돌리기</button><button onClick={() => configure({})}>초기화</button>
       </div>
       {d.mode === 2 && <div>소문자 밴 · 대문자 픽 · b 블루 / r 레드 (블루 시작 기준) <input aria-label="순서 입력" value={custom} onChange={e => write(e.target.value)} /><button onClick={() => configure({ custom })}>적용</button></div>}
@@ -159,11 +180,11 @@ export default function Page() {
               <span className="rank">{i+1}</span>
               {i < 3 && <Portrait c={champ(x.id)} v={v} />}
               <b>{name(x.id)}</b>
-              <span className="lane">{roles[x.r]} {x.tier && <em>{x.tier}</em>}</span>
+              <span className="lane">{roles[x.r]} {x.tier && <em>{x.tier}</em>}{x.personal && <span className="personal-star" aria-label="배정 멤버 주력">★</span>}</span>
               <span className="points">{x.score.toFixed(1)}</span>
             </button>
           })}</div>
-          {rec.length ? <details className="evidence"><summary>추천 근거 · 점수는 승률이 아닙니다</summary>
+          {rec.length ? <details className="evidence"><summary>추천 근거 {rec.some(x => x.personal) && '· ★ 배정 멤버 주력'} · 점수는 승률이 아닙니다</summary>
             {rec.map(x => <p key={x.id}><b>{name(x.id)}</b> · {x.category} · {x.reasons.join(' · ')}
               {x.estimate !== null && ' · 추정 ' + x.estimate.toFixed(1) + '%'}</p>)}
           </details> : <p>이 라인의 후보가 없습니다. 전체 라인을 확인하세요.</p>}</>}

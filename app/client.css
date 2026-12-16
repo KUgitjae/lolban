@@ -149,3 +149,6 @@ aside,article{border-radius:2px}
 .riot-menu>small:first-child{padding:8px}
 }
 .riot-menu .add-tag{display:block;width:100%;margin:0;padding:12px 16px;text-align:left;background:#27344d;color:#d9e8ff;overflow-wrap:anywhere}
+.blue-first,.personal-status{color:#90ccff}
+.personal-star{color:#f6cf77;margin-left:2px}
+.retry-profile{margin-left:6px;padding:2px 5px;color:#ffc2a0;font-size:11px}

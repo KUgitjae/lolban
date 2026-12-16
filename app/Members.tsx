@@ -1,3 +1,4 @@
+import type { Account as Profile } from '../lib/personal'
 import type { Champ } from '../lib/search'
 import RiotInput from './RiotInput'
 import { useEffect, useState } from 'react'
@@ -71,19 +72,25 @@ export default function Members({ ids, change, version, assignments, list }: { l
 }
 
 const icon = (version: string, c: Champ) => `https://ddragon.leagueoflegends.com/cdn/${version}/img/champion/${c.image.full}`
-type Profile = {
-  level: number, icon: number, ranked: string,
-  mains: { championId: number, championLevel: number, championPoints: number }[] | null
-}
 type Result = { profile?: Profile, error?: string }
 const cache = new Map<string, {profile: Profile, time: number}>()
 
 // Space out the four Riot calls per member and prioritize the expanded row.
-function useProfiles(ids: string[], selected: string) {
+export function useProfiles(ids: string[], selected: string) {
   const [results, set] = useState(() => new Map<string, Result>(ids.flatMap(id => {
     const entry = cache.get(id)
     return entry && Date.now() - entry.time < 300000 ? [[id, {profile: entry.profile}] as const] : []
   })))
+  useEffect(() => {
+    set(prev => {
+      const updated = new Map(prev)
+      for (const id of ids) {
+        const entry = cache.get(id)
+        if (entry && Date.now() - entry.time < 300000) updated.set(id, {profile:entry.profile})
+      }
+      return updated
+    })
+  }, [ids])
   const [loading, load] = useState('')
   const [readyAt, schedule] = useState(() => Date.now() + 1250)
   const next = selected && !results.has(selected) ? selected : ids.find(id => !results.has(id))

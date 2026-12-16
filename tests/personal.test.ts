@@ -1,0 +1,45 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { fresh } from '../lib/stats.ts'
+import { profileFor, pressure } from '../lib/personal.ts'
+import { recommend } from '../lib/engine.ts'
+import { POST } from '../app/api/form/route.ts'
+
+const data = fresh('16.1','test')
+const champs = ['Ashe','Jinx','Sivir','Garen'].map((id,i)=>({id,key:String(i+1),name:id,tags:[],image:{full:''}}))
+const roster = new Map(champs.map(c=>[Number(c.key),c]))
+const account = {level:45,icon:1,ranked:'GOLD I',tier:'GOLD',mains:[{championId:2,championPoints:500000,championLevel:14}]}
+const player = profileFor('Player#AB',3,account,[{championId:2,role:3,win:true}],roster,data)!
+const other = profileFor('Enemy#CD',3,{...account,tier:'MASTER',mains:[{...account.mains[0],championId:1}]},[],roster,data)!
+const us = [undefined,undefined,undefined,player]
+const them = [undefined,undefined,undefined,other]
+
+test('배정 ID의 동일 라인 주력 픽, 상대 주력 밴, 티어 보정 상한',()=>{
+  assert.equal(pressure(other,player),3)
+  assert.equal(pressure(player,undefined),0)
+  const picks = recommend(champs,data,{},[],[],[],us,them,false,3)
+  assert.equal(picks[0].id,'Jinx')
+  assert.ok(picks[0].reasons.join().includes('최근 동일 라인 1승'))
+  const bans = recommend(champs,data,{},[],[],[],us,them,true,3)
+  assert.equal(bans[0].id,'Ashe')
+  assert.ok(bans.find(x=>x.id==='Jinx')?.reasons.join().includes('보호'))
+  assert.equal(recommend(champs,data,{},[],[],[],them,us,false,3)[0].id,'Ashe')
+  assert.equal(recommend(champs,data,{},['Jinx'],[],[],us,them,false,3).some(x=>x.id==='Jinx'),false)
+})
+test('다른 포지션 숙련도와 미조회 정보는 중립 처리',()=>{
+  const top = profileFor('Top#AB',0,account,[{championId:2,role:3,win:true}],roster,data)
+  assert.deepEqual(top?.pools,{})
+  assert.deepEqual(recommend(champs,data,{},[],[],[],[top],[],false,0),recommend(champs,data,{},[],[],[],[],[],false,0))
+})
+test('최근 경기 중복·다시하기·타 서버 제외, 해당 계정의 결과만 반환',async t=>{
+  process.env.ENABLE_SCOUT='true'
+  process.env.RIOT_API_KEY='test'
+  t.mock.method(globalThis,'fetch',async (url:string)=>Response.json(
+    url.includes('by-riot-id')?{puuid:'private'}:
+    url.includes('by-puuid')?['KR_1','KR_1','KR_2','NA_3']:
+    {info:{queueId:420,gameDuration:url.endsWith('KR_2')?180:1500,participants:[
+      {puuid:'someone',championId:1,teamPosition:'TOP',win:false},
+      {puuid:'private',championId:2,teamPosition:'BOTTOM',win:true}]}}))
+  const res = await POST(new Request('http://localhost/api/form',{method:'POST',body:JSON.stringify({id:'Test#AB'})}))
+  assert.deepEqual(await res.json(),{games:[{championId:2,role:3,win:true}]})
+})
