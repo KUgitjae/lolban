@@ -2,6 +2,8 @@
 import { seedMembers } from '../lib/members'
 import Members, { riotId } from './Members'
 import { useDraftPlayers } from './useDraftPlayers'
+import TeamReport from './TeamReport'
+import { openTargets, replies } from '../lib/counter'
 import DraftRead from './DraftRead'
 import Home from './Home'
 import { coverage, suits, infer } from '../lib/tactics'
@@ -25,6 +27,7 @@ export default function Page() {
   const [snapshot, stats] = useState<Data>({} as Data), [pro, pros] = useState<Pro>({})
   const hasMeta = currentMeta(snapshot, v)
   const data = useMemo(() => hasMeta ? snapshot : {} as Data, [snapshot, hasMeta])
+  const [watch, inspect] = useState('')
   const [focus, target] = useState(-1)
   const [warning, warn] = useState(''), [custom, write] = useState('')
   const { draft: d, members, slots, games } = state
@@ -90,16 +93,27 @@ export default function Page() {
   const personal = useDraftPlayers(tab === 0, slots, d.side, list, data)
   const players = (side: string) => side === 'B' ? personal.players.slice(0,5) : personal.players.slice(5)
   const rec = useMemo(() => tab===0 && mine ? recommend(list, data, pro, used, team(d, d.side), team(d, other), players(d.side), players(other), ban, selectedRole,hasMeta ? undefined : live) : [], [list, data, pro, state, selectedRole,live,tab,personal.players])
+  const targets = openTargets(lineup(other), lineup(d.side))
+  const watched = targets.find(p => p.id === watch) ?? targets[0]
+  const counters = useMemo(() => {
+    if (tab !== 0 || !turn || !watched) return []
+    const opponent = champ(watched.id)
+    if (!opponent) return []
+    const ranked = recommend(list, data, pro, used, team(d,d.side), team(d,other),
+      players(d.side), players(other), false, watched.role, hasMeta ? undefined : live, list.length)
+    return replies(ranked, opponent, list)
+  }, [tab, turn, watched?.id, watched?.role, list, data, pro, state, personal.players, live])
   function configure(change: Partial<Draft>) {
     const next = { ...d, ...change, history: [] }
     if (!order(next)) return alert('블루로 시작하고 각 팀 밴 수와 5픽을 확인하세요.')
     if (!used.length || confirm('현재 드래프트를 초기화할까요?')) { write(next.custom); update(next) }
   }
-  function choose(id: string) {
+  function choose(id: string, role = selectedRole) {
     const next = move(d, id)
-    if (mine && !ban && selectedRole >= 0 && next !== d && !team(d, d.side).some(p => p.role === focus)) {
-      next.history[next.history.length - 1].role = focus
+    if (mine && !ban && role >= 0 && next !== d && !team(d, d.side).some(p => p.role === role)) {
+      next.history[next.history.length - 1].role = role
     }
+    if (!ban) inspect('')
     update(next)
   }
   function panel(side: string) {
@@ -111,9 +125,17 @@ export default function Page() {
       }}><option value="">{r} · 멤버 선택</option>{members.map(id => <option key={id} value={id} disabled={slots.includes(id) && slots[i + (side === 'B' ? 0 : 5)] !== id}>{r} · {id}</option>)}</select>)}
       {roles.map((_, i) => {
         const p = picks[i]
-        return <div key={i} className={'slot ' + (turn === side && i === picks.length ? 'active' : '')}><Portrait c={champ(p?.id)} v={v} />
+        const canRespond = side === other && turn && p && targets.some(x => x.id === p.id)
+        return <div key={i} className={'slot ' + (turn === side && i === picks.length ? 'active' : '')}>
+          {canRespond ? <button className="inspect" aria-pressed={p.id === watched?.id}
+            aria-label={name(p.id) + ' 대응 보기'} onClick={() => inspect(p.id)}>
+            <Portrait c={champ(p.id)} v={v} /><span>대응</span>
+          </button> : <Portrait c={champ(p?.id)} v={v} />}
           {p ? <div>{name(p.id)}<select aria-label={name(p.id) + ' 포지션'} value={p.role} onChange={e => update({ ...d, history: d.history.map(x => x === p ? { ...x, role: +e.target.value } : x) })}><option value={-1}>{lineup(side)[i].role < 0 ? '미확정' : roles[lineup(side)[i].role] + ' 추정'}</option>{roles.map((r, j) => <option key={r} value={j} disabled={picks.some(x => x !== p && x.role === j)}>{r}</option>)}</select></div> : <span>픽 {i + 1}</span>}</div>
-      })}</aside>
+      })}
+      <TeamReport own={side === d.side} ids={side === 'B' ? slots.slice(0,5) : slots.slice(5)}
+        info={personal} data={data} opposite={lineup(side === other ? d.side : other)} version={v} picks={lineup(side)} used={used} name={name} />
+    </aside>
   }
   function teamRate(side: string) {
     const picks = infer(team(d, side),data)
@@ -141,8 +163,8 @@ export default function Page() {
     const a = document.createElement('a'); a.href = canvas.toDataURL(); a.download = 'lolban.png'; a.click()
   }
   return <main className={tab === 0 ? 'draft' : ''}><header><button type="button" className="logo" aria-label="LOL BAN 홈으로" onClick={() => open(-1)}>◈ LOL BAN</button><small>KR　{v}</small></header>
-    {tab===-1&&<Home go={open} turn={used.length} members={members.length} games={games.length} data={data} live={hasMeta ? undefined : live} status={status} list={list} v={v}/>}
-    <div className="notice">{warning} {error ? '챔피언 다운로드 실패 · 연결 후 새로고침' : !v ? '챔피언 불러오는 중…' :
+    {tab===-1&&<Home go={open} turn={used.length} members={members.length} games={games.length}/>}
+    <div className="notice" title={status}>{warning} {error ? '챔피언 다운로드 실패 · 연결 후 새로고침' : !v ? '챔피언 불러오는 중…' :
       hasMeta ? data.source + ' · 패치 ' + data.patch + ' · ' + data.games + '경기 · ' + new Date(data.collectedAt!).toLocaleDateString('ko-KR') + ' 집계 · 자체 티어'
       : '현 패치 300경기 이상 최신 집계 없음 · ' + (live?.games ? '최근 KR ' + live.games + '경기 참고' : '역할·조합 기반 추천')}
       {pro.games ? ' · 프로 ' + pro.games + '경기' : ''}
@@ -172,6 +194,21 @@ export default function Page() {
  return <div key={s} className={s}><b>{s===d.side?'우리':'상대'} · {s==='B'?'블루':'레드'}</b> {tags.join(' · ')||'역할 미확정'}<small>남은 라인 추정　{free.join(' / ')||'없음'}</small></div>
  })}</div><div className="board">{panel(d.side)}<div className="center">
         <DraftRead draft={d} best={rec[0]} name={name} ours={remaining(d.side)} theirs={remaining(other)} />
+        {turn && watched && <section className="responses">
+          <div className="response-head"><b>선픽 대응</b>
+            {targets.map(p => <button key={p.id} aria-pressed={watched.id === p.id} onClick={() => inspect(p.id)}>
+              {roles[p.role]} · {name(p.id)}{team(d, other).find(x=>x.id===p.id)?.role === -1 ? ' (추정)' : ''}
+            </button>)}
+          </div>
+          <div className="response-list">{counters.map(x => <button key={x.id} disabled={!mine || ban}
+            onClick={() => choose(x.id, watched.role)} title={x.tactic || x.reason}>
+            <Portrait c={x.champ} v={v} /><b>{x.champ.name}</b>
+            <small>{x.reason}</small>
+          </button>)}</div>
+          <small>{!counters.length ? '해당 라인 후보가 없습니다. 상대 포지션을 확인하세요.' :
+            (mine && !ban ? '누르면 ' + roles[watched.role] + ' 픽 확정' : '우리 픽 차례에 선택 가능') +
+            ' · ' + (counters.some(x=>x.duel) ? '직접 상성 30전 이상만 보정 승률 표시' : '직접 상성 표본 부족 · 스킬과 조합 기반')}</small>
+        </section>}
         {turn ? <>{mine && <><div className="flex justify-between items-center"><h3>{ban ? '밴' : '픽'} 추천 TOP 10</h3><select aria-label="추천 라인" value={selectedRole} onChange={e => target(+e.target.value)}>
             <option value={-1}>{ban ? '상대' : '우리'} 남은 라인</option>
             {availableRoles.map(i => <option key={i} value={i}>{roles[i]}</option>)}
@@ -192,7 +229,7 @@ export default function Page() {
             {rec.map(x => <p key={x.id}><b>{name(x.id)}</b> · {x.category} · {x.reasons.join(' · ')}
               {x.estimate !== null && ' · 추정 ' + x.estimate.toFixed(1) + '%'}</p>)}
           </details> : <p>이 라인의 후보가 없습니다. 전체 라인을 확인하세요.</p>}</>}
-          <Grid list={selectedRole < 0 || !mine ? list : list.filter(c => suits(c.id,selectedRole)||live?.base?.[c.id+':'+selectedRole]?.n||data.base?.[c.id + ':' + selectedRole]?.n >= 30)} v={v} used={used} choose={choose} /></> : <article>
+          <Grid list={selectedRole < 0 || !mine ? list : list.filter(c => suits(c.id,selectedRole)||live?.base?.[c.id+':'+selectedRole]?.n||data.base?.[c.id + ':' + selectedRole]?.n >= 30)} v={v} used={used} choose={id => choose(id)} /></> : <article>
           {sides.map(s => <p className="whitespace-pre-line" key={s}>{summary(s)}</p>)}
           <button onClick={image}>이미지 저장</button>
           {[true, false].map(win => <button key={String(win)} onClick={() => { save({ ...state, games: [{ date: new Date().toLocaleString('ko'), win, draft: d }, ...games] }); open(3) }}>{win ? '승리' : '패배'} 기록</button>)}</article>}

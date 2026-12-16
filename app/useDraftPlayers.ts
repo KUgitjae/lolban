@@ -43,5 +43,5 @@ export function useDraftPlayers(enabled: boolean, slots: string[], side: string,
   const count = loaded.filter(id => forms.get(id)?.length).length
   const pending = ids.some(id => !results.has(id) || (results.get(id)?.profile && !forms.has(id)))
   const status = ids.length ? `프로필 ${loaded.length}/${ids.length}명 · 최근 경기 ${count}명${pending ? ' · 분석 중…' : ''}` : ''
-  return {players, status, failed, retry}
+  return {players, status, failed, retry, results, forms, roster}
 }

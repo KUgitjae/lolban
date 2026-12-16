@@ -16,7 +16,7 @@ export function currentMeta(data: Data, version: string, now = Date.now()) {
   return data.currentOnly && data.games >= 300 && data.patch === version.split('.').slice(0, 2).join('.') && age >= 0 && age < 48 * 3600000
 }
 
-export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], ally: Pick[], enemy: Pick[], ours: (Profile | undefined)[], theirs: (Profile | undefined)[], ban: boolean, focus = -1, live?: Data) {
+export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], ally: Pick[], enemy: Pick[], ours: (Profile | undefined)[], theirs: (Profile | undefined)[], ban: boolean, focus = -1, live?: Data, limit = 10) {
   const base = data.base || {}, pairs = data.pairs || {}, pc = pro.counts || {}
   ally=infer(ally,data)
   enemy=infer(enemy,data)
@@ -80,6 +80,7 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
       return adjusted - prior
     }
     const fixed = rivals.find(p => p.role === r)
+    const pair = !ban && fixed ? pairs[k + '-' + key(fixed.id, r)] : undefined
     let counter = 0
     if (fixed) counter = lift(key(fixed.id, r), false)
     else {
@@ -170,7 +171,10 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
     const estimate = !ban && s?.n >= 100 ? clamp((wr + .6 * counter + .4 * syn) * 100) : null
     const n = Math.round(Math.min(s?.n || 0, ...samples))
     const category = ban ? '밴' : counter > .015 ? '카운터' : balance > 50 ? '조합 보완' : s && s.n < .02 * data.games ? '깜짝픽' : '안정적'
-    candidates.push({ id, r, tier, target, short, personal: Boolean(level || form), score: clamp(score), reasons, estimate, n, category, delta: null as number | null })
+    const duel = fixed && pair && pair.n >= 30 ? {
+      n: pair.n, lift: counter, rate: clamp((wr - smooth(base[key(fixed.id,r)], .5, 200) + .5 + counter) * 100) / 100
+    } : undefined
+    candidates.push({ id, r, duel, tier, target, short, personal: Boolean(level || form), score: clamp(score), reasons, estimate, n, category, delta: null as number | null })
   }
   for (const r of free) {
     const options = candidates.filter(x => x.r === r && x.estimate !== null)
@@ -186,5 +190,5 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
     }
   }
   const seen = new Set<string>()
-  return candidates.sort((a, b) => b.score - a.score).filter(x => !seen.has(x.id) && seen.add(x.id)).slice(0, 10)
+  return candidates.sort((a, b) => b.score - a.score).filter(x => !seen.has(x.id) && seen.add(x.id)).slice(0, limit)
 }
