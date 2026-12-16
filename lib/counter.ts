@@ -35,15 +35,24 @@ export function openTargets(enemy: Pick[], ours: Pick[]) {
   return enemy.filter(p => p.role >= 0 && !ours.some(a => a.role === p.role)).reverse()
 }
 
-export function replies(ranked: ReturnType<typeof recommend>, enemy: Champ, list: Champ[]) {
+export function replies(ranked: ReturnType<typeof recommend>, enemy: Champ | undefined, list: Champ[]) {
+  const roster = new Map(list.map(c => [c.id,c]))
   return ranked.map(row => {
-    const champ = list.find(c => c.id === row.id)!
-    const tactic = responsePlan(champ, enemy)
+    const champ = roster.get(row.id)!
+    const tactic = enemy ? responsePlan(champ, enemy) : ''
     const direct = row.duel
     const advantage = direct && direct.lift > 0 && direct.rate > .5
     const reason = direct ? '보정 ' + (direct.rate * 100).toFixed(1) + '% · ' + direct.n + '전'
-      : tactic || (row.personal ? '우리 멤버 숙련 픽' : row.short)
+      : tactic || (row.personal ? '배정 멤버 숙련 픽' : row.short)
     const priority = advantage ? 3 : direct && direct.lift < 0 ? 0 : tactic ? 2 : 1
     return { ...row, reason, tactic, priority, champ }
   }).sort((a,b) => b.priority - a.priority || (b.duel?.lift || 0) - (a.duel?.lift || 0) || b.score - a.score).slice(0,3)
+}
+
+
+export function laneOptions(ranked: ReturnType<typeof recommend>, enemy: Pick[], list: Champ[]) {
+  return Array.from({length:5}, (_,role) => {
+    const opponent = enemy.find(p => p.role === role)
+    return replies(ranked.filter(x => x.r === role), list.find(c => c.id === opponent?.id), list)
+  })
 }

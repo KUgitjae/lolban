@@ -2,8 +2,9 @@
 import { seedMembers } from '../lib/members'
 import Members, { riotId } from './Members'
 import { useDraftPlayers } from './useDraftPlayers'
+import LaneBoard from './LaneBoard'
 import TeamReport from './TeamReport'
-import { openTargets, replies } from '../lib/counter'
+import { openTargets, laneOptions } from '../lib/counter'
 import DraftRead from './DraftRead'
 import Home from './Home'
 import { coverage, suits, infer } from '../lib/tactics'
@@ -11,7 +12,7 @@ import { coverage, suits, infer } from '../lib/tactics'
 import { useEffect, useMemo, useState } from 'react'
 import { roles, presets, sequence } from '../lib/config'
 import { initial, move, order, team, valid, swapColors, type Draft } from '../lib/draft'
-import { recommend, currentMeta, confidence, smooth, type Pro } from '../lib/engine'
+import { rankCandidates, recommend, currentMeta, confidence, smooth, type Pro } from '../lib/engine'
 import type { Data } from '../lib/stats'
 import Grid, { Portrait } from './Grid'
 import { useRoster } from './roster'
@@ -95,14 +96,28 @@ export default function Page() {
   const rec = useMemo(() => tab===0 && mine ? recommend(list, data, pro, used, team(d, d.side), team(d, other), players(d.side), players(other), ban, selectedRole,hasMeta ? undefined : live) : [], [list, data, pro, state, selectedRole,live,tab,personal.players])
   const targets = openTargets(lineup(other), lineup(d.side))
   const watched = targets.find(p => p.id === watch) ?? targets[0]
-  const counters = useMemo(() => {
-    if (tab !== 0 || !turn || !watched) return []
-    const opponent = champ(watched.id)
-    if (!opponent) return []
-    const ranked = recommend(list, data, pro, used, team(d,d.side), team(d,other),
-      players(d.side), players(other), false, watched.role, hasMeta ? undefined : live, list.length)
-    return replies(ranked, opponent, list)
-  }, [tab, turn, watched?.id, watched?.role, list, data, pro, state, personal.players, live])
+  const boards = useMemo(() => {
+    if (tab !== 0) return {}
+    return Object.fromEntries(sides.map(side => {
+      const rival = side === d.side ? other : d.side
+      const ranked = team(d,side).length === 5 ? [] : rankCandidates(list, data, pro, used,
+        team(d,side), team(d,rival), players(side), players(rival), false, -1, hasMeta ? undefined : live)
+      return [side, laneOptions(ranked, lineup(rival), list)]
+    }))
+  }, [tab, d, list, data, pro, personal.players, live, hasMeta])
+  const counters = watched ? boards[d.side]?.[watched.role] || [] : []
+  function explain(x: ReturnType<typeof recommend>[number]) {
+    const rival = lineup(other).find(p => p.role === x.r)
+    if (x.target) return ban
+      ? `상대 ${roles[x.r]} ${x.target.name}의 주력입니다. ${x.target.evidence}. 픽하기 전에 차단할 수 있습니다.`
+      : `상대 ${roles[x.r]} ${x.target.name}의 주력을 먼저 확보하면 상대 선택지도 줄어듭니다.`
+    if (!ban && rival && x.duel) return `${name(rival.id)} 상대 ${x.duel.n}경기에서 보정 승률 ${(100*x.duel.rate).toFixed(1)}%. 두 챔피언의 기본 승률로 예상한 값보다 ${Math.abs(100*x.duel.lift).toFixed(1)}%p ${x.duel.lift >= 0 ? '높습니다' : '낮습니다'}.`
+    if (x.personal) return x.reasons[1] + (ban ? ' · 상대가 익숙한 선택을 제한합니다.' : ' · 해당 라인에서 플레이 경험이 있는 선택입니다.')
+    const context = ban ? '상대가 채울 수 있는 ' + roles[x.r] + ' 자리' :
+      rival ? name(rival.id) + ' 상대 ' + roles[x.r] : '아직 상대가 공개하지 않은 ' + roles[x.r]
+    return context + ' · ' + x.short + (x.tier ? ' · 현 패치 KR ' + x.tier + '티어' : '') +
+      (rival && !ban ? ' · 직접 상성 표본이 부족해 조합과 역할을 참고했습니다.' : ' · ' + x.category)
+  }
   function configure(change: Partial<Draft>) {
     const next = { ...d, ...change, history: [] }
     if (!order(next)) return alert('블루로 시작하고 각 팀 밴 수와 5픽을 확인하세요.')
@@ -110,7 +125,7 @@ export default function Page() {
   }
   function choose(id: string, role = selectedRole) {
     const next = move(d, id)
-    if (mine && !ban && role >= 0 && next !== d && !team(d, d.side).some(p => p.role === role)) {
+    if (!ban && role >= 0 && next !== d && !team(d, turn).some(p => p.role === role)) {
       next.history[next.history.length - 1].role = role
     }
     if (!ban) inspect('')
@@ -118,7 +133,8 @@ export default function Page() {
   }
   function panel(side: string) {
     const picks = team(d, side), bans = team(d, side.toLowerCase())
-    return <aside className={side} key={side}><h2>{side === 'B' ? '블루' : '레드'} 팀 <small>{side === d.side ? '우리' : '상대'}</small></h2>
+    return <div className={'flank '+(side === d.side ? 'home-team' : 'away-team')} key={side}>
+      <aside className={side}><h2>{side === 'B' ? '블루' : '레드'} 팀 <small>{side === d.side ? '우리' : '상대'}</small></h2>
       <div className="bans">{Array.from({ length: d.n }, (_, i) => <div key={i} title={bans[i] && name(bans[i].id)} className={turn === side.toLowerCase() && i === bans.length ? 'active' : ''}><Portrait c={champ(bans[i]?.id)} v={v} /></div>)}</div>
       {members.length > 0 && roles.map((r, i) => <select key={r} aria-label={side + r} value={slots[i + (side === 'B' ? 0 : 5)]} onChange={e => {
         const a = [...slots]; a[i + (side === 'B' ? 0 : 5)] = e.target.value; save({ ...state, slots: a })
@@ -135,7 +151,10 @@ export default function Page() {
       })}
       <TeamReport own={side === d.side} ids={side === 'B' ? slots.slice(0,5) : slots.slice(5)}
         info={personal} data={data} opposite={lineup(side === other ? d.side : other)} version={v} picks={lineup(side)} used={used} name={name} />
-    </aside>
+      </aside>
+      <LaneBoard own={side === d.side} side={side} raw={picks} picks={lineup(side)} enemy={lineup(side===other?d.side:other)}
+        options={boards[side]} list={list} version={v} canPick={turn === side} choose={choose}/>
+    </div>
   }
   function teamRate(side: string) {
     const picks = infer(team(d, side),data)
@@ -225,11 +244,15 @@ export default function Page() {
               <span className="why">{x.short}</span>
             </button>
           })}</div>
+          {rec.length > 0 && <div className="top-call">
+            <b>종합 1위 선정 이유 · {name(rec[0].id)}</b>
+            <span>{explain(rec[0])}</span>
+          </div>}
           {rec.length ? <details className="evidence"><summary>추천 근거 {rec.some(x => x.personal) && '· ★ 배정 멤버 주력'} · 점수는 승률이 아닙니다</summary>
-            {rec.map(x => <p key={x.id}><b>{name(x.id)}</b> · {x.category} · {x.reasons.join(' · ')}
+            {rec.map(x => <p key={x.id}><b>{name(x.id)} · {roles[x.r]} · {x.score.toFixed(1)}점</b> {explain(x)}<br/>{x.reasons.join(' · ')}
               {x.estimate !== null && ' · 추정 ' + x.estimate.toFixed(1) + '%'}</p>)}
           </details> : <p>이 라인의 후보가 없습니다. 전체 라인을 확인하세요.</p>}</>}
-          <Grid list={selectedRole < 0 || !mine ? list : list.filter(c => suits(c.id,selectedRole)||live?.base?.[c.id+':'+selectedRole]?.n||data.base?.[c.id + ':' + selectedRole]?.n >= 30)} v={v} used={used} choose={id => choose(id)} /></> : <article>
+          <Grid list={selectedRole < 0 || !mine ? list : list.filter(c => suits(c.id,selectedRole)||live?.base?.[c.id+':'+selectedRole]?.n||data.base?.[c.id + ':' + selectedRole]?.n >= 30)} v={v} used={used} choose={id => choose(id, mine ? selectedRole : -1)} /></> : <article>
           {sides.map(s => <p className="whitespace-pre-line" key={s}>{summary(s)}</p>)}
           <button onClick={image}>이미지 저장</button>
           {[true, false].map(win => <button key={String(win)} onClick={() => { save({ ...state, games: [{ date: new Date().toLocaleString('ko'), win, draft: d }, ...games] }); open(3) }}>{win ? '승리' : '패배'} 기록</button>)}</article>}

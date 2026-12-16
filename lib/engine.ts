@@ -16,7 +16,7 @@ export function currentMeta(data: Data, version: string, now = Date.now()) {
   return data.currentOnly && data.games >= 300 && data.patch === version.split('.').slice(0, 2).join('.') && age >= 0 && age < 48 * 3600000
 }
 
-export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], ally: Pick[], enemy: Pick[], ours: (Profile | undefined)[], theirs: (Profile | undefined)[], ban: boolean, focus = -1, live?: Data, limit = 10) {
+export function rankCandidates(list: Champ[], data: Data, pro: Pro, used: string[], ally: Pick[], enemy: Pick[], ours: (Profile | undefined)[], theirs: (Profile | undefined)[], ban: boolean, focus = -1, live?: Data) {
   const base = data.base || {}, pairs = data.pairs || {}, pc = pro.counts || {}
   ally=infer(ally,data)
   enemy=infer(enemy,data)
@@ -189,6 +189,13 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
       x.score = x.target ? 60 + .27 * x.target.power + .13 * x.score : .59 * x.score
     }
   }
+  return candidates.sort((a, b) => b.score - a.score)
+}
+
+// Keep flex champions in every viable lane until the overall TOP 10 is built.
+export function recommend(...args: [...Parameters<typeof rankCandidates>, number?]) {
+  const [list,data,pro,used,ally,enemy,ours,theirs,ban,focus,live,limit=10] = args
+  const candidates = rankCandidates(list,data,pro,used,ally,enemy,ours,theirs,ban,focus,live)
   const seen = new Set<string>()
-  return candidates.sort((a, b) => b.score - a.score).filter(x => !seen.has(x.id) && seen.add(x.id)).slice(0, limit)
+  return candidates.filter(x => !seen.has(x.id) && seen.add(x.id)).slice(0, limit)
 }
