@@ -19,16 +19,18 @@ export function draggablePick(side:string, id:string) {
 
 import type { useDraftPlayers } from './useDraftPlayers'
 type Props = {
+  members:string[], slots:string[], setPlayer:(role:number,id:string)=>void
   ids:string[], info:ReturnType<typeof useDraftPlayers>
   assign: (id:string,role:number) => void
   own: boolean, side: string, picks: Pick[], raw: Pick[], enemy: Pick[],
   options: ReturnType<typeof laneOptions>, list: Champ[], version: string,
   canPick: boolean, choose: (id:string,role:number) => void
 }
-export default function LaneBoard({own,side,picks,raw,enemy,options,list,version,canPick,choose,assign,ids,info}:Props) {
+export default function LaneBoard({own,side,picks,raw,enemy,options,list,version,canPick,choose,assign,ids,info,members,slots,setPlayer}:Props) {
   const [expanded, toggle] = useState(false)
   const team = own ? '우리' : '상대'
   const champ = (id:string) => list.find(c => c.id === id)
+  const profileType = dragType(side) + '-profile'
   const unplaced = picks.filter(p => p.role < 0)
   return <section aria-label={team + ' 라인 현황'} className={'lane-board '+side+(expanded?' expanded':'')}>
     <h3>{team} 프로필 {own && <span>TOP 3</span>}</h3>
@@ -53,7 +55,7 @@ export default function LaneBoard({own,side,picks,raw,enemy,options,list,version
         const mainName = main && info.roster.get(main.championId)?.name
         return <div className="lane-cell" key={role}
           onDragOver={e => {
-            if (!e.dataTransfer.types.includes(dragType(side))) return
+            if (!e.dataTransfer.types.some(t=>t===dragType(side) || t===profileType)) return
             e.preventDefault()
             e.dataTransfer.dropEffect = 'move'
             e.currentTarget.classList.add('drop-target')
@@ -62,16 +64,31 @@ export default function LaneBoard({own,side,picks,raw,enemy,options,list,version
           onDrop={e => {
             e.preventDefault()
             e.currentTarget.classList.remove('drop-target')
+            const member = e.dataTransfer.getData(profileType)
+            if (member && ids.includes(member)) return setPlayer(r,member)
             const id = e.dataTransfer.getData(dragType(side))
             if (id) assign(id,r)
           }}>
           <div className="lane-title"><b>{role}</b>
             {rival && <span>vs {champ(rival.id)?.name || rival.id}</span>}
           </div>
-          <div className={id ? "lane-profile" : "lane-profile vacant"}>
+          <div className={id ? "lane-profile" : "lane-profile vacant"}
+            draggable={!!id} onDragStart={e=>{
+              if (!id) return
+              e.dataTransfer.effectAllowed = 'move'
+              e.dataTransfer.setData(profileType,id)
+            }}>
             {id && (account?.icon != null && version ? <img alt="" src={'https://ddragon.leagueoflegends.com/cdn/'+version+'/img/profileicon/'+account.icon+'.png'}/> :
               <span>{id[0]}</span>)}
-            <div><b title={id}>{id || '멤버 미배정'}</b>
+            <div>
+              {id && <b title={id}>{id}</b>}
+              <select aria-label={team+' '+role+' 선수'} title={id || '선수 선택'} value={id}
+                onChange={e=>setPlayer(r,e.target.value)}>
+                <option value="">{id ? '배정 해제' : '선수 선택'}</option>
+                {members.map(member=><option key={member} value={member} disabled={slots.includes(member) && !ids.includes(member)}>
+                  {member}{member!==id && ids.includes(member) ? ' · '+roles[ids.indexOf(member)]+'와 교환' : ''}
+                </option>)}
+              </select>
               {id && <small>{account?.ranked || (result?.error ? '조회 불가' : '조회 중…')}</small>}
             </div>
           </div>

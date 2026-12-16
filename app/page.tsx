@@ -134,9 +134,6 @@ export default function Page() {
     return <div className={'flank '+(side === d.side ? 'home-team' : 'away-team')} key={side}>
       <aside className={side}><h2>{side === 'B' ? '블루' : '레드'} 팀 <small>{side === d.side ? '우리' : '상대'}</small></h2>
       <div className="bans">{Array.from({ length: d.n }, (_, i) => <div key={i} title={bans[i] && name(bans[i].id)} className={turn === side.toLowerCase() && i === bans.length ? 'active' : ''}><Portrait c={champ(bans[i]?.id)} v={v} /></div>)}</div>
-      {members.length > 0 && roles.map((r, i) => <select key={r} aria-label={side + r} value={slots[i + (side === 'B' ? 0 : 5)]} onChange={e => {
-        const a = [...slots]; a[i + (side === 'B' ? 0 : 5)] = e.target.value; save({ ...state, slots: a })
-      }}><option value="">{r} · 멤버 선택</option>{members.map(id => <option key={id} value={id} disabled={slots.includes(id) && slots[i + (side === 'B' ? 0 : 5)] !== id}>{r} · {id}</option>)}</select>)}
       {roles.map((_, i) => {
         const p = picks[i]
         const canRespond = side === other && turn && p && targets.some(x => x.id === p.id)
@@ -150,7 +147,17 @@ export default function Page() {
       <TeamReport own={side === d.side} ids={side === 'B' ? slots.slice(0,5) : slots.slice(5)}
         info={personal} data={data} opposite={lineup(side === other ? d.side : other)} version={v} picks={lineup(side)} used={used} name={name} />
       </aside>
-      <LaneBoard own={side === d.side} side={side} raw={picks} picks={lineup(side)} enemy={lineup(side===other?d.side:other)}
+      <LaneBoard members={members} slots={slots} setPlayer={(role,id) => {
+        const index = (side === 'B' ? 0 : 5) + role
+        const next = [...slots]
+        const previous = id ? slots.indexOf(id) : -1
+        if (previous >= 0) {
+          if (Math.floor(previous/5) !== Math.floor(index/5)) return
+          next[previous] = slots[index]
+        }
+        next[index] = id
+        save({...state, slots:next})
+      }} own={side === d.side} side={side} raw={picks} picks={lineup(side)} enemy={lineup(side===other?d.side:other)}
         assign={(id,r) => update(assignLane(d,side,lineup(side),id,r))} ids={side === 'B' ? slots.slice(0,5) : slots.slice(5)} info={personal}
         options={side === d.side ? options : []} list={list} version={v} canPick={turn === side} choose={choose}/>
     </div>

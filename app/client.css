@@ -256,7 +256,16 @@ main.draft{width:96%;max-width:1700px}
 .lane-cell{background:#142335;border:1px solid #27394d;border-radius:8px;padding:7px;margin-top:6px}
 .lane-profile{display:flex;align-items:center;gap:7px;margin:4px 0}
 .lane-profile img,.lane-profile>span{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--team);background:#0b1625;color:var(--team);display:grid;place-items:center;font-size:13px}
-.lane-profile>div{min-width:0;font-size:12px}
+.lane-profile>div{flex:1;min-width:0;font-size:12px}
 .lane-profile b,.lane-profile small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .lane-profile.vacant{margin:2px 0 0;color:#99aec5}
-.lane-profile.vacant b{font-size:11px;font-weight:400}
+.lane-profile select{width:100%;min-width:0;display:block;text-overflow:ellipsis;background:transparent;border:0;color:#edf4ff;padding:3px 0;font-size:12px;font-weight:600;cursor:pointer}
+.lane-profile select option{background:#101b2a}
+.lane-profile.vacant select{padding:5px;background:#0e1b2c;color:#b4c7dc;border:1px solid #30455b;border-radius:5px}
+.lane-profile select:hover{color:var(--team)}
+
+.lane-profile[draggable=true]{position:relative;padding-right:23px;user-select:none}
+.lane-profile[draggable=true] select{position:absolute;right:0;top:0;width:22px;height:100%;color:transparent;appearance:none;z-index:1}
+.lane-profile[draggable=true]::after{content:'⌄';position:absolute;right:4px;top:50%;transform:translateY(-60%);color:var(--team);pointer-events:none}
+.lane-profile select option{color:#edf4ff}
+.lane-profile select option:disabled{color:#8191a5}

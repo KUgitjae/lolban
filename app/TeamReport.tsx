@@ -19,7 +19,7 @@ export default function TeamReport({ own, ids, info, version, picks, used, name,
     <div className="report-body">
     <h3>{own ? '우리 팀' : '상대 팀'} 리포트 <span>{assigned}/5</span></h3>
     {games.length > 0 && <small>최근 솔랭 합산 · {games.filter(g => g.win).length}승 {games.filter(g => !g.win).length}패</small>}
-    {!assigned && <small>위에서 멤버를 배정하면 랭크와 주 챔피언이 표시됩니다.</small>}
+    {!assigned && <small>프로필에서 선수를 선택하면 랭크와 주 챔피언이 표시됩니다.</small>}
     {ids.map((id,r) => {
       const pick = picks.find(p => p.role === r)
       if (!id && !pick) return null
