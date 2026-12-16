@@ -1,3 +1,4 @@
+import type { Data } from '../lib/stats'
 import { likelyPicks } from '../lib/personal'
 import { useState } from 'react'
 import { roles } from '../lib/config'
@@ -20,23 +21,23 @@ export function draggablePick(side:string, id:string) {
 
 import type { useDraftPlayers } from './useDraftPlayers'
 type Props = {
-  used:string[], members:string[], slots:string[], setPlayer:(role:number,id:string)=>void
+  trends?:Data, used:string[], members:string[], slots:string[], setPlayer:(role:number,id:string)=>void
   ids:string[], info:ReturnType<typeof useDraftPlayers>
   assign: (id:string,role:number) => void
   own: boolean, side: string, picks: Pick[], raw: Pick[], enemy: Pick[],
   options: ReturnType<typeof laneOptions>, list: Champ[], version: string,
   canPick: boolean, choose: (id:string,role:number) => void
 }
-export default function LaneBoard({own,side,picks,raw,enemy,options,list,version,canPick,choose,assign,ids,info,members,slots,setPlayer,used}:Props) {
+export default function LaneBoard({own,side,picks,raw,enemy,options,list,version,canPick,choose,assign,ids,info,members,slots,setPlayer,used,trends}:Props) {
   const [expanded, toggle] = useState(false)
   const team = own ? '우리' : '상대'
   const champ = (id:string) => list.find(c => c.id === id)
   const profileType = dragType(side) + '-profile'
   const unplaced = picks.filter(p => p.role < 0)
   return <section aria-label={team + ' 라인 현황'} className={'lane-board '+side+(expanded?' expanded':'')}>
-    <h3>{team} 프로필 {own && <span>TOP 3</span>}</h3>
+    <h3>{team} 프로필 <span>예상 TOP 3</span></h3>
     <button className="lane-toggle" onClick={() => toggle(!expanded)} aria-expanded={expanded}>
-      {team} 프로필 {own && 'TOP 3'} {expanded ? '▴' : '▾'}
+      {team} 프로필 예상 TOP 3 {expanded ? '▴' : '▾'}
     </button>
     <div className="lane-body">
       {unplaced.map(p => <div key={p.id} className="lane-filled" {...draggablePick(side,p.id)}>
@@ -50,11 +51,9 @@ export default function LaneBoard({own,side,picks,raw,enemy,options,list,version
         const result = info.results.get(id)
         const account = result?.profile
         const player = info.players[(side==='B'?0:5)+r]
-        const forecast = pick ? [] : likelyPicks(player,r,used)
+        const forecast = pick ? [] : likelyPicks(player,r,used,list,trends)
         const games = info.forms.get(id)?.filter(g=>g.role===r) || []
         const wins = games.filter(g=>g.win).length
-        const main = account?.mains?.[0]
-        const mainName = main && info.roster.get(main.championId)?.name
         return <div className="lane-cell" key={role}
           onDragOver={e => {
             if (!e.dataTransfer.types.some(t=>t===dragType(side) || t===profileType)) return
@@ -95,11 +94,12 @@ export default function LaneBoard({own,side,picks,raw,enemy,options,list,version
             </div>
           </div>
           {games.length>0 && <small>최근 {wins}승 {games.length-wins}패{player?.style && ' · '+player.style.label+' 선호'}</small>}
-          {forecast.length > 0 ? <div className="forecast">
-            <small>예상 픽</small>
-            {forecast.map((x,i)=><span key={x.id} title={x.evidence}><b>{i+1}</b>{champ(x.id)?.name || x.id}</span>)}
-          </div> : player?.favorite ? <small>최근 {player.favorite.name} {player.favorite.count}판</small> :
-            mainName && <small>숙련 1위 · {mainName}</small>}
+          {forecast.length > 0 && <div className="forecast">
+            <small>{forecast.some(x=>x.personal) ? '예상 픽' : 'KR 다빈도 픽'}</small>
+            {forecast.map((x,i)=><span key={x.id} title={x.evidence}>
+              <b>{i+1}</b>{champ(x.id)?.name || x.id}{!x.personal && <sup>KR</sup>}
+            </span>)}
+          </div>}
           {pick ? <div className="lane-filled" {...draggablePick(side,pick.id)}>
             <Portrait c={champ(pick.id)} v={version} />
             <b>{champ(pick.id)?.name || pick.id}</b>

@@ -9,6 +9,7 @@ export type Account = {
 export type Form = { championId: number, role: number, win: boolean }[]
 const classes: Record<string,string> = {Mage:'마법사',Tank:'탱커',Assassin:'암살자',Marksman:'원거리 딜러',Support:'서포터',Fighter:'전사'}
 export type Profile = {
+  counts?:Record<string,number>
   style?: { tag:string, label:string, count:number, total:number }
   favorite?: { name:string, count:number }
   name: string, pools: Record<string, number>, tier?: string,
@@ -26,6 +27,7 @@ export function profileFor(name: string, role: number, account: Account | undefi
   games: Form, roster: Map<number, Champ>, data: Data): Profile | undefined {
   if (!name || (!account && !games.length)) return
   const pools: Record<string, number> = {}, evidence: Record<string, string> = {}, recent: Record<string, number> = {}
+  const counts: Record<string,number> = {}
   const mastery: Record<string, number> = {}
   const mains = account?.mains || []
   const laneGames = games.filter(g => g.role === role)
@@ -47,6 +49,7 @@ export function profileFor(name: string, role: number, account: Account | undefi
       notes.push('숙련도 Lv.' + main.championLevel + ' · ' + main.championPoints.toLocaleString('ko-KR') + '점')
     }
     if (played.length) {
+      counts[key] = played.length
       const wins = played.filter(g => g.win).length
       const adjusted = (wins + 5) / (played.length + 10)
       recent[key] = Math.min(6, played.length * 2) + (adjusted - .5) * 15
@@ -65,7 +68,7 @@ export function profileFor(name: string, role: number, account: Account | undefi
   const common = tally(played.map(c=>c.tags[0]).filter(Boolean))
   const style = common && common[1]>=2 && common[1]>laneGames.length/2
     ? {tag:common[0],label:classes[common[0]] || common[0],count:common[1],total:laneGames.length} : undefined
-  return { name, pools, mastery, favorite, style, tier: account?.tier, evidence, recent }
+  return { name, pools, mastery, counts, favorite, style, tier: account?.tier, evidence, recent }
 }
 
 // Only rank players with champion-specific evidence in the open lane.
@@ -81,12 +84,25 @@ export function signature(player: Profile | undefined, key: string) {
     evidence:player.evidence?.[key] || (level >= 4 ? '숙련 ' + level + '/5' : '최근 반복 픽') }
 }
 
-// Estimate preference independently of the draft's strategic recommendations.
-export function likelyPicks(player:Profile | undefined, role:number, used:string[]) {
-  if (!player) return []
-  return Object.keys(player.evidence || {}).filter(k=>k.endsWith(':'+role)).map(k=>{
-    const id = k.split(':')[0]
-    const score = (player.mastery?.[k] || 0)*6 + (player.recent?.[k] || 0)
-    return {id,score,evidence:player.evidence?.[k]}
-  }).filter(x=>!used.includes(x.id)).sort((a,b)=>b.score-a.score).slice(0,3)
+export function masteryTop(account?: Account) {
+  return [...(account?.mains || [])].sort((a,b)=>b.championPoints-a.championPoints).slice(0,3)
+}
+
+// Frequency predicts selection independently of match outcomes and tactical value.
+export function likelyPicks(player:Profile | undefined, role:number, used:string[], list:Champ[]=[], data?:Data) {
+  const candidates = new Set(Object.keys(player?.evidence || {}).filter(k=>k.endsWith(':'+role)).map(k=>k.split(':')[0]))
+  for (const c of list) {
+    const n = data?.base?.[c.id+':'+role]?.n || 0
+    if (n >= 3 && (suits(c.id,role) || n >= 30)) candidates.add(c.id)
+  }
+  return [...candidates].filter(id=>!used.includes(id)).map(id=>{
+    const key = id+':'+role
+    const count = player?.counts?.[key] || 0
+    const n = data?.base?.[key]?.n || 0
+    const personal = !!player?.evidence?.[key]
+    const evidence = [count && '최근 동일 라인 '+count+'판', personal && !count && '해당 라인 숙련 챔피언',
+      n && 'KR 동일 라인 '+n+'픽'].filter(Boolean).join(' · ')
+    const score = (player?.mastery?.[key] || 0) + Math.log1p(n)/10
+    return {id,count,score,evidence,personal}
+  }).sort((a,b)=>b.count-a.count || Number(b.personal)-Number(a.personal) || b.score-a.score).slice(0,3)
 }

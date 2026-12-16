@@ -165,7 +165,7 @@ export default function Page() {
       <TeamReport own={side === d.side} ids={side === 'B' ? slots.slice(0,5) : slots.slice(5)}
         info={personal} data={data} opposite={lineup(side === other ? d.side : other)} version={v} picks={lineup(side)} used={used} name={name} />
       </aside>
-      <LaneBoard used={used} members={members} slots={slots} setPlayer={(role,id) => {
+      <LaneBoard trends={hasMeta ? data : live} used={used} members={members} slots={slots} setPlayer={(role,id) => {
         const index = (side === 'B' ? 0 : 5) + role
         const next = [...slots]
         const previous = id ? slots.indexOf(id) : -1

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fresh } from '../lib/stats.ts'
-import { profileFor, pressure, likelyPicks } from '../lib/personal.ts'
+import { profileFor, pressure, masteryTop, likelyPicks } from '../lib/personal.ts'
 import { recommend } from '../lib/engine.ts'
 import { POST } from '../app/api/form/route.ts'
 
@@ -88,4 +88,15 @@ test('예상 픽은 선수의 동일 라인 기록만 사용하고 이미 밴픽
   assert.deepEqual(likelyPicks(player,3,['Jinx']),[])
   assert.deepEqual(likelyPicks(player,2,[]),[])
   assert.deepEqual(likelyPicks(undefined,3,[]),[])
+})
+
+test('숙련도 순위와 라인별 예상 픽은 별도로 계산하고 KR 후보만 구분한다',()=>{
+  const a = {...account,mains:[{championId:1,championLevel:3,championPoints:1000},...account.mains]}
+  const games = [1,1,2].map(championId=>({championId,role:3,win:championId===2}))
+  const p = profileFor('adc',3,a,games,roster,data)
+  const d = fresh('16.1','KR')
+  d.base['Sivir:3']={n:100,w:60,ad:0,ap:0,early:{n:0,w:0},late:{n:0,w:0}}
+  assert.equal(masteryTop(a)[0].championId,2)
+  assert.deepEqual(likelyPicks(p,3,[],champs,d).map(x=>[x.id,x.personal]),[['Ashe',true],['Jinx',true],['Sivir',false]])
+  assert.deepEqual(likelyPicks(p,3,['Ashe'],champs,d).map(x=>x.id),['Jinx','Sivir'])
 })

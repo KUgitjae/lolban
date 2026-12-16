@@ -280,3 +280,5 @@ main.draft{width:96%;max-width:1700px}
 .round-lanes span{color:#9bd6ff}
 .round-lanes span:last-child{color:#ffabb6}
 .draft .next-game{background:#f3d397;color:#142130;font-weight:700;border-radius:6px;padding:10px 16px}
+.report-mains em{display:block;font-style:normal;color:#b3c5dd;font-size:10px;white-space:normal;overflow-wrap:anywhere}
+.forecast sup{font-size:8px;color:#93aaca;margin-left:2px}
