@@ -2,8 +2,7 @@ body{background:radial-gradient(ellipse at 50% 0,#0e2a36,#050e16 65%);border-top
 main{max-width:1340px;width:94%}
 header{border-color:#95774778}
 .logo,.logo:hover:enabled{font:700 23px Georgia,serif;letter-spacing:2px;color:#e9cb8c;background:none;border:0;padding:0}
-nav button,button,select,input{border-radius:2px}
-nav button,nav button:hover:enabled,nav button[aria-pressed=true]{padding:22px 19px;border:0;border-bottom:2px solid transparent;background:none;color:#d2c9b7}
+button,select,input{border-radius:2px}
 nav button:hover:enabled,nav button[aria-pressed=true]{color:#fff3ce;border-color:#e6c182;background:linear-gradient(transparent,#bc944d29)}
 .home{margin-top:24px}
 .hero,.destinations button{position:relative;isolation:isolate;border:1px solid #96794c;background-size:cover;background-position:center;overflow:hidden}
@@ -41,8 +40,6 @@ aside,article{border-radius:2px}
 .slot{min-height:60px}
 .notice{padding:9px 0}
 @media(max-width:850px){
-nav button,nav button:hover:enabled,nav button[aria-pressed=true]{font-size:12px;padding:10px 6px;flex:auto;white-space:nowrap}
-nav{overflow-x:auto}
 .destinations{grid-template-columns:1fr;gap:9px}
 .destinations button,.destinations button:hover:enabled{padding:13px 20px}
 .destinations h2{margin:3px 0;font-size:20px}
@@ -53,3 +50,5 @@ nav{overflow-x:auto}
 .slot{min-height:26px}
 .board .portraits{grid-template-columns:repeat(auto-fill,minmax(45px,1fr))}
 }
+.member-row{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #95774755;overflow-wrap:anywhere}
+.member-row button{flex:none}
