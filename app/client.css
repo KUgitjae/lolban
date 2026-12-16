@@ -17,7 +17,7 @@ nav button:hover:enabled,nav button[aria-pressed=true]{color:#fff3ce;border-colo
 .intro p{font-size:16px;color:#d3e1e7;margin:8px 0 28px;line-height:1.8}
 .launch,.launch:hover:enabled{padding:13px 41px;font-size:17px;font-weight:bold;letter-spacing:2px;border:1px solid #f5cf86;outline:1px solid #a98b5e;outline-offset:3px;background:linear-gradient(#174758,#092730);color:#fff0c5}
 .launch:hover:enabled{background:#206477}
-.destinations{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}
+.destinations{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:16px}
 .destinations button,.destinations button:hover:enabled{padding:30px 24px;text-align:left;background-size:cover;background-position:center 32%;border-color:#74603c;color:#d8e1e9}
 .destinations button:hover:enabled{border-color:#f9da95;filter:brightness(1.2)}
 .destinations h2{margin:9px 0 4px;color:#ffedca;font-size:24px;letter-spacing:-1px}

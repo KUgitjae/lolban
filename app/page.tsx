@@ -18,7 +18,7 @@ import Grid, { Portrait } from './Grid'
 import { useRoster } from './roster'
 import Scout from './Scout'
 
-const empty = { draft: initial, members: seedMembers([]), seeded: true, slots: Array(10).fill('') as string[], games: [] as { date: string, win: boolean, draft: Draft }[] }
+const empty = { draft: initial, members: seedMembers([]), seeded: true, slots: Array(10).fill('') as string[] }
 const key = 'lolban-v2'
 export default function Page() {
   const { list, v, error } = useRoster()
@@ -31,7 +31,7 @@ export default function Page() {
   const [watch, inspect] = useState('')
   const [focus, target] = useState(-1)
   const [warning, warn] = useState(''), [custom, write] = useState('')
-  const { draft: d, members, slots, games } = state
+  const { draft: d, members, slots } = state
   const seq = order(d), turn = seq[d.history.length], mine = turn?.toUpperCase() === d.side, ban = turn === turn?.toLowerCase()
   const name = (id: string) => list.find(c => c.id === id)?.name || id
   const champ = (id?: string) => list.find(c => c.id === id)
@@ -56,7 +56,7 @@ export default function Page() {
         prev.draft.custom = prev.draft.custom.replace(/[brBR]/g, (x: string) => 'rbRB'['brBR'.indexOf(x)])
         prev.draft.red = !prev.draft.red
       }
-      if (prev && valid(prev.draft) && Array.isArray(prev.members) && Array.isArray(prev.games) && Array.isArray(prev.slots) && prev.slots.length === 10) {
+      if (prev && valid(prev.draft) && Array.isArray(prev.members) && Array.isArray(prev.slots) && prev.slots.length === 10) {
         // Older saves referenced profiles by index. Keep only usable Riot IDs.
         const names = prev.members.map((m: string | { name: string }) => typeof m === 'string' ? m : m?.name)
         const ids = new Map<string, string>()
@@ -206,7 +206,7 @@ export default function Page() {
     const a = document.createElement('a'); a.href = canvas.toDataURL(); a.download = 'lolban.png'; a.click()
   }
   return <main className={tab === 0 ? 'draft' : ''}><header><button type="button" className="logo" aria-label="LOL BAN 홈으로" onClick={() => open(-1)}>◈ LOL BAN</button><small>KR　{v}</small></header>
-    {tab===-1&&<Home go={open} turn={d.history.length || series.length} members={members.length} games={games.length}/>}
+    {tab===-1&&<Home go={open} turn={d.history.length || series.length} members={members.length}/>}
     <div className="notice" title={status}>{warning} {error ? '챔피언 다운로드 실패 · 연결 후 새로고침' : !v ? '챔피언 불러오는 중…' :
       hasMeta ? data.source + ' · 패치 ' + data.patch + ' · ' + data.games + '경기 · ' + new Date(data.collectedAt!).toLocaleDateString('ko-KR') + ' 집계 · 자체 티어'
       : '현 패치 300경기 이상 최신 집계 없음 · ' + (live?.games ? '최근 KR ' + live.games + '경기 참고' : '역할·조합 기반 추천')}
@@ -306,7 +306,7 @@ export default function Page() {
           {sides.map(s => <p className="whitespace-pre-line" key={s}>{summary(s)}</p>)}
           <button className="next-game" onClick={()=>{ inspect(''); update(nextGame(d,data)) }}>다음 판 · 피어리스 →</button>
           <button onClick={image}>이미지 저장</button>
-          {[true, false].map(win => <button key={String(win)} onClick={() => { save({ ...state, games: [{ date: new Date().toLocaleString('ko'), win, draft: d }, ...games] }); open(3) }}>{win ? '승리' : '패배'} 기록</button>)}</article>}
+          </article>}
       </div>{panel(other)}</div></>}
     {tab === 1 && <><Members list={list} assignments={members.map(id => {
       const slot = slots.indexOf(id)
@@ -320,7 +320,6 @@ export default function Page() {
       ...state, members: ids, slots: slots.map(id => ids.includes(id) ? id : '')
     })} /><div className="tools"><button onClick={() => open(0)}>밴픽으로</button></div></>}
     {tab === 2 && <Scout members={members} version={v} list={list} data={data} pro={pro} />}
-    {tab === 3 && <article><h2>내전 기록 · {games.filter(g => g.win).length}승 {games.filter(g => !g.win).length}패</h2>{games.map((g, i) => <p key={i}>{g.date} · {g.win ? '승' : '패'} · 우리 {g.draft.side} · {g.draft.history.map(x => name(x.id)).join(' → ')}</p>)}</article>}
     {tab !== -1 && <div className="tools"><button onClick={() => open(-1)}>홈으로</button></div>}
     <footer>{pro.sources?.map((url, i) => <a href={url} key={url}>경기 {i + 1}　</a>)}LOL BAN isn’t endorsed by Riot Games and doesn’t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</footer></main>
 }
