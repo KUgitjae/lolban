@@ -1,3 +1,4 @@
+import { infer, suits, tactical } from './tactics.ts'
 import { roles, weights, banWeights } from './config.ts'
 import type { Champ } from './search.ts'
 import type { Count, Data, Stat } from './stats.ts'
@@ -9,8 +10,10 @@ const clamp = (n: number) => Math.max(0, Math.min(100, n))
 const key = (id: string, r: number) => id + ':' + r
 const pct = (x: number) => (100 * x).toFixed(1) + '%'
 export function confidence(n: number) { return n >= 300 ? '높음' : n >= 100 ? '보통' : n >= 30 ? '낮음' : '부족' }
-export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], ally: Pick[], enemy: Pick[], ours: Profile[], theirs: Profile[], ban: boolean, focus = -1) {
+export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], ally: Pick[], enemy: Pick[], ours: Profile[], theirs: Profile[], ban: boolean, focus = -1, live?: Data) {
   const base = data.base || {}, pairs = data.pairs || {}, pc = pro.counts || {}
+  ally=infer(ally,data)
+  enemy=infer(enemy,data)
   const names = new Map(list.map(c => [c.id, c.name]))
   const available = list.filter(c => !used.includes(c.id))
   const free = roles.map((_, i) => i).filter(i => !(ban ? enemy : ally).some(p => p.role === i))
@@ -22,11 +25,13 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
     const id = c.id, k = key(id, r), s: Stat | undefined = base[k]
     const level = (ban ? theirs : ours)[r]?.pools[k]
     const proN = pc[k] || 0
-    if (!level && !proN && (!s || s.n < 100)) continue
+    const recent=live?.base?.[k]?.n||0
+    const bans=live?.bans?.[id]||0
+    if (!level && !proN && !recent && !suits(id,r) && (!s || s.n < 30)) continue
     const reasons: string[] = []
     const wr = smooth(s, .5, 200)
     if (level) reasons.push((ban ? '상대 ' : '') + (ban ? theirs : ours)[r].name + ' 숙련 ' + level + '/5')
-    if (s) reasons.push('기본 ' + pct(wr) + ' · ' + Math.round(s.n) + '전 · 픽 ' + pct(s.n / (2 * data.games)) + ' · 밴 ' + pct((data.bans[id] || 0) / data.games))
+    if (s && s.n>=30) reasons.push('기본 ' + pct(wr) + ' · ' + Math.round(s.n) + '전 · 픽 ' + pct(s.n / (2 * data.games)) + ' · 밴 ' + pct((data.bans[id] || 0) / data.games))
     const samples: number[] = []
     function lift(other: string, same: boolean, show = true) {
       const pair = pairs[k + (same ? '+' : '-') + other]
@@ -67,7 +72,7 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
     const proPair = friends.reduce((sum, p) => sum + (pc[id + '+' + p.id] || 0), 0)
     const pn = proN + proPair + (ban ? pc['ban:' + id] || 0 : 0)
     if (pn) reasons.push('프로 ' + pro.games + '경기 중 해당 라인 ' + proN + '픽 · 동반 픽 ' + proPair + '회' + (ban ? ' · ' + (pc['ban:' + id] || 0) + '밴' : ''))
-    const skill = level ? [0, 10, 35, 60, 85, 100][level] : ours[r] || ban ? 25 : 50
+    const skill = level ? [0, 10, 35, 60, 85, 100][level] : (ban?theirs:ours)[r] ? 25 : 50
     const meta = clamp(50 + (wr - .5) * 500)
     const professional = pro.games ? clamp(100 * pn / pro.games) : 50
     let score = 0, balance = 50
@@ -93,6 +98,13 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
       const w = weights
       score = (w.mastery * skill + w.counter * clamp(50 + counter * 600) + w.balance * clamp(balance + Math.max(0, flex - 1) * 5) + w.synergy * clamp(50 + syn * 600) + w.pro * professional + w.base * meta) / 100
     }
+    const tactic=tactical(c,ban?enemy:ally,ban?ally:enemy,ban)
+    score+=tactic.bonus
+    reasons.push(...tactic.reasons)
+    if(live?.games && (recent||bans)){
+      score+=Math.min(12,(recent+(ban?bans*1.5:0))*32/(live.games+12))
+      reasons.push('최근 '+live.games+'전 · 해당 라인 '+recent+'픽 / '+bans+'밴')
+    }else if(!s && !pn)reasons.push('역할 기반 추정 · 랭크 표본 없음')
     const estimate = !ban && s?.n >= 100 ? clamp((wr + .6 * counter + .4 * syn) * 100) : null
     const n = Math.round(Math.min(s?.n || 0, ...samples))
     const category = ban ? '밴' : counter > .015 ? '카운터' : balance > 50 ? '조합 보완' : s && s.n < .02 * data.games ? '깜짝픽' : '안정적'

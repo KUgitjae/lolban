@@ -1,0 +1,55 @@
+body{background:radial-gradient(ellipse at 50% 0,#0e2a36,#050e16 65%);border-top:2px solid #ad8950;color:#ede8dc}
+main{max-width:1340px;width:94%}
+header{border-color:#95774778}
+.logo,.logo:hover:enabled{font:700 23px Georgia,serif;letter-spacing:2px;color:#e9cb8c;background:none;border:0;padding:0}
+nav button,button,select,input{border-radius:2px}
+nav button,nav button:hover:enabled,nav button[aria-pressed=true]{padding:22px 19px;border:0;border-bottom:2px solid transparent;background:none;color:#d2c9b7}
+nav button:hover:enabled,nav button[aria-pressed=true]{color:#fff3ce;border-color:#e6c182;background:linear-gradient(transparent,#bc944d29)}
+.home{margin-top:24px}
+.hero,.destinations button{position:relative;isolation:isolate;border:1px solid #96794c;background-size:cover;background-position:center;overflow:hidden}
+.hero{background-image:linear-gradient(90deg,#041019fa 3%,#071521d9 26%,#06142422 69%),linear-gradient(transparent 65%,#030e19c4),url(https://ddragon.leagueoflegends.com/cdn/img/champion/splash/Ashe_0.jpg),radial-gradient(ellipse at 75% 50%,#25728b,#0b1d31);background-position:center 33%;min-height:clamp(315px,32vw,465px);display:flex;align-items:center}
+.hero:before{content:"";position:absolute;inset:7px;border:1px solid #efca8038;pointer-events:none}
+.seal{position:absolute;width:48%;aspect-ratio:1;border:1px solid #e7c28a69;border-radius:50%;right:4%;box-shadow:0 0 0 7px #0b162333,0 0 0 8px #f3d39d44;z-index:-1}
+.seal:before,.seal:after{content:"";position:absolute;inset:-4%;border:1px solid #f8e2b747;transform:rotate(45deg)}
+.seal:after{inset:4%;border-radius:50%}
+.intro{padding:44px 7%}
+.eyebrow,.destinations small{font-size:13px;color:#ebcc90;letter-spacing:1.6px}
+.intro h1{font-size:clamp(38px,4.6vw,68px);letter-spacing:-.06em;color:#fff0cb;text-align:left;text-shadow:0 2px 10px #000}
+.intro p{font-size:16px;color:#d3e1e7;margin:8px 0 28px;line-height:1.8}
+.launch,.launch:hover:enabled{padding:13px 41px;font-size:17px;font-weight:bold;letter-spacing:2px;border:1px solid #f5cf86;outline:1px solid #a98b5e;outline-offset:3px;background:linear-gradient(#174758,#092730);color:#fff0c5}
+.launch:hover:enabled{background:#206477}
+.destinations,.leaders{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:16px}
+.destinations button,.destinations button:hover:enabled{padding:30px 24px;text-align:left;background-size:cover;background-position:center 32%;border-color:#74603c;color:#d8e1e9}
+.destinations button:hover:enabled{border-color:#f9da95;filter:brightness(1.2)}
+.destinations h2{margin:9px 0 4px;color:#ffedca;font-size:24px;letter-spacing:-1px}
+.destinations span{font-size:13px;text-shadow:0 1px 4px black}
+.meta{margin-top:26px}
+.meta h2{margin:0;color:#d8bf90}
+.leaders{grid-template-columns:repeat(5,1fr)}
+.leaders>div{display:flex;gap:12px;align-items:center}
+.leaders img{width:45px;border-radius:50%;border:1px solid #c6a574}
+.analysis{display:flex;justify-content:space-between;margin-bottom:12px;gap:8px;font-size:13px}
+.analysis b{color:var(--team);margin-right:8px}
+.analysis .R{text-align:right}
+aside,article{border-radius:2px}
+.turn{padding:4px 0 12px}
+.turn h1,h3{color:#efd89d}
+.board .portraits{grid-template-columns:repeat(auto-fill,minmax(51px,1fr));gap:6px 4px;max-height:39vh}
+.board .portraits button{font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.board .portraits img{border-radius:1px;margin:0 auto 3px;max-width:48px}
+.recs button{border-top-color:#bc975a;background:#0b1b27}
+.slot{min-height:60px}
+.notice{padding:9px 0}
+@media(max-width:850px){
+nav button,nav button:hover:enabled,nav button[aria-pressed=true]{font-size:12px;padding:10px 6px;flex:auto;white-space:nowrap}
+nav{overflow-x:auto}
+.destinations{grid-template-columns:1fr;gap:9px}
+.destinations button,.destinations button:hover:enabled{padding:13px 20px}
+.destinations h2{margin:3px 0;font-size:20px}
+.intro{padding:32px 6%;text-shadow:0 1px 4px #000}
+.hero{background-position:60% center;min-height:265px}
+.intro p{font-size:13px}
+.leaders{grid-template-columns:repeat(2,1fr)}
+.slot{min-height:26px}
+.board .portraits{grid-template-columns:repeat(auto-fill,minmax(45px,1fr))}
+}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { roles } from '../lib/config'
 import { recommend, type Pro } from '../lib/engine'
 import type { Data } from '../lib/stats'
@@ -6,6 +6,16 @@ import type { Champ } from '../lib/search'
 type Row = { id: string, win: boolean, k: number, d: number, a: number, cs: number }
 export default function Scout({ list, data, pro }: { list: Champ[], data: Data, pro: Pro }) {
   const [rows, set] = useState<Row[][]>([]), [role, line] = useState(2), [msg, say] = useState('')
+  const [saved,remember]=useState<string[]>([]),[fields,fill]=useState(['',''])
+  const store='lolban-scout-ids'
+  useEffect(()=>{try{
+    const values=JSON.parse(localStorage.getItem(store)||'[]')
+    if(Array.isArray(values)&&values.every(x=>typeof x==='string')){remember(values);fill([values[0]||'',''])}
+  }catch{say('저장된 ID를 읽을 수 없습니다.')}},[])
+  function persist(values:string[]){
+    try{localStorage.setItem(store,JSON.stringify(values));remember(values)}
+    catch{say('저장 권한을 확인하세요.')}
+  }
   const name = (id: string) => list.find(c => c.id === id)?.name || id
   const freq = (arr: Row[]) => [...new Set(arr.map(x => x.id))].sort((a, b) => arr.filter(x => x.id === b).length - arr.filter(x => x.id === a).length)
   const foe = rows[1] && freq(rows[1])[0]
@@ -13,17 +23,19 @@ export default function Scout({ list, data, pro }: { list: Champ[], data: Data, 
   return <article><h2>맞라이너 분석</h2><p>KR 최근 솔로랭크 10경기 중 같은 포지션만 비교합니다.</p>
     <form className="flex gap-2 flex-wrap" onSubmit={async e => {
       e.preventDefault()
-      const ids = new FormData(e.currentTarget).getAll('id')
+      const ids = fields.map(x=>x.trim())
       set([]); say('조회 중…')
       try {
         const res = await fetch('/api/scout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, role }) })
         const v = await res.json()
-        set(v.rows || []); say(v.error || '')
+        if(v.rows)persist([...new Set([...ids,...saved])].slice(0,12));set(v.rows || []); say(v.error || '')
       } catch { say('서버 연결 실패') }
     }}>
-      {['나', '맞라이너'].map(x => <input key={x} required name="id" placeholder={x + ' · 닉네임#KR1'} aria-label={x} onChange={() => set([])} disabled={msg === '조회 중…'} />)}
+      {['나', '맞라이너'].map((x,i) => <input key={x} list="riot-ids" value={fields[i]} required name="id" placeholder={x + ' · 닉네임#KR1'} aria-label={x} onChange={e=>{fill(fields.map((s,j)=>i===j?e.target.value:s));set([])}} disabled={msg === '조회 중…'} />)}
       <select aria-label="분석 라인" value={role} disabled={msg === '조회 중…'} onChange={e => { line(+e.target.value); set([]) }}>{roles.map((r, i) => <option key={r} value={i}>{r}</option>)}</select>
-      <button disabled={msg === '조회 중…'}>비교하기</button></form><p>{msg}</p>
+      <button disabled={msg === '조회 중…'}>비교하기</button></form><datalist id="riot-ids">{saved.map(x=><option key={x} value={x}/>)}</datalist>
+    <p>조회에 성공한 ID 12개를 이 브라우저에 저장하고, 다음에 내 ID를 자동 입력합니다.</p>
+    {saved.length>0&&<button onClick={()=>{persist([]);fill(['','']);set([])}}>저장 ID 지우기</button>}<p>{msg}</p>
     {rows.map((arr, i) => <section key={i}><h3>{i ? '상대' : '나'} · {arr.length}경기</h3>{freq(arr).map(id => {
       const x = arr.filter(a => a.id === id)
       const avg = (k: 'k' | 'd' | 'a' | 'cs') => (x.reduce((s, t) => s + t[k], 0) / x.length).toFixed(1)
