@@ -52,7 +52,7 @@ export function rankCandidates(list: Champ[], data: Data, pro: Pro, used: string
     if (focus >= 0 && r !== focus) continue
     const id = c.id, k = key(id, r), s: Stat | undefined = base[k]
     const player = (ban ? theirs : ours)[r]
-    const threat = signature(openEnemies[r], k)
+    const threat = signature(openEnemies[r], k, ban)
     const protectedPick = ban && openAllies.some((p,i) => signature(p, key(id,i)))
     const level = player?.pools[k]
     const form = player?.recent?.[k] || 0
@@ -201,7 +201,8 @@ export function rankCandidates(list: Champ[], data: Data, pro: Pro, used: string
     const duel = fixed && pair && pair.n >= 30 ? {
       n: pair.n, lift: counter, rate: clamp((wr - smooth(base[key(fixed.id,r)], .5, 200) + .5 + counter) * 100) / 100
     } : undefined
-    candidates.push({ id, r, tierBonus, tierReason, duel, tier, target, short, fit, personal: Boolean(level || form), score: clamp(score), reasons, estimate, n, category, delta: null as number | null })
+    const composition = tactic.bonus + syn * 100
+    candidates.push({ id, r, composition, tierBonus, tierReason, duel, tier, target, short, fit, personal: Boolean(level || form), score: clamp(score), reasons, estimate, n, category, delta: null as number | null })
   }
   for (const r of free) {
     const options = candidates.filter(x => x.r === r && x.estimate !== null)
@@ -210,11 +211,23 @@ export function rankCandidates(list: Champ[], data: Data, pro: Pro, used: string
     const avg = options.reduce((a, x) => a + count(x) * x.estimate!, 0) / (total || 1)
     for (const x of options) x.delta = x.estimate! - avg
   }
-  // A supported target outranks generic bans. Keep tactical scores for ordering peers.
+  // A lower tier cannot overtake a higher one through mastery or synergy.
   if (ban && candidates.some(x => x.target)) {
+    candidates.sort((a,b) => {
+      if (!a.target || !b.target) return Number(!!b.target)-Number(!!a.target) || b.score-a.score
+      return b.target.rankOrder-a.target.rankOrder ||
+        b.target.points-a.target.points || b.target.mastery-a.target.mastery ||
+        b.composition-a.composition || b.score-a.score
+    })
+    // Keep the displayed priority index monotonic within each rank band.
+    let ceiling = 100
     for (const x of candidates) {
-      x.score = x.target ? clamp(60 + .17 * x.target.power + .09 * x.score + x.tierBonus) : .59 * x.score
+      if (!x.target) { x.score *= .59; continue }
+      const {rankOrder,mastery} = x.target
+      x.score = Math.min(ceiling, 60 + rankOrder*.95 + mastery*.6 + x.tierBonus*.01 + x.score*.001)
+      ceiling = x.score
     }
+    return candidates
   }
   return candidates.sort((a, b) => b.score - a.score)
 }

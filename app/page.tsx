@@ -124,7 +124,7 @@ export default function Page() {
   function explain(x: ReturnType<typeof recommend>[number]) {
     const rival = lineup(other).find(p => p.role === x.r)
     if (x.target) return ban
-      ? `상대 ${roles[x.r]} ${x.target.name}의 주력입니다. ${x.target.evidence}. 픽하기 전에 차단할 수 있습니다.`
+      ? `상대 ${roles[x.r]} ${x.target.name}(${x.target.rankLabel})의 주력입니다. ${x.target.evidence}.`
       : `상대 ${roles[x.r]} ${x.target.name}의 주력을 먼저 확보하면 상대 선택지도 줄어듭니다.`
     if (!ban && rival && x.duel) return `${name(rival.id)} 상대 ${x.duel.n}경기에서 보정 승률 ${(100*x.duel.rate).toFixed(1)}%. 두 챔피언의 기본 승률로 예상한 값보다 ${Math.abs(100*x.duel.lift).toFixed(1)}%p ${x.duel.lift >= 0 ? '높습니다' : '낮습니다'}.`
     if (x.personal) return x.reasons[1] + (ban ? ' · 상대가 익숙한 선택을 제한합니다.' : ' · 해당 라인에서 플레이 경험이 있는 선택입니다.')
@@ -296,7 +296,7 @@ export default function Page() {
           {rec.length > 0 && <div className="top-call">
             <b>종합 1위 선정 이유 · {name(rec[0].id)}</b>
             <span>{explain(rec[0])}</span>
-            {rec[0].tierReason && <small className="block">{rec[0].tierReason}</small>}
+            {ban && rec[0].target ? <small className="block">저격 우선순위 · 티어 → 숙련도 → 조합</small> : rec[0].tierReason && <small className="block">{rec[0].tierReason}</small>}
           </div>}
           {rec.length ? <details className="evidence"><summary>추천 근거 {rec.some(x => x.personal) && '· ★ 배정 멤버 주력'} · 점수는 승률이 아닙니다</summary>
             {rec.map(x => <p key={x.id}><b>{name(x.id)} · {roles[x.r]} · {x.score.toFixed(1)}점</b> {explain(x)}<br/>{x.reasons.join(' · ')}

@@ -9,6 +9,7 @@ export type Account = {
 export type Form = { championId: number, role: number, win: boolean }[]
 const classes: Record<string,string> = {Mage:'마법사',Tank:'탱커',Assassin:'암살자',Marksman:'원거리 딜러',Support:'서포터',Fighter:'전사'}
 export type Profile = {
+  division?:string, points?:Record<string,number>
   counts?:Record<string,number>
   style?: { tag:string, label:string, count:number, total:number }
   favorite?: { name:string, count:number }
@@ -35,6 +36,7 @@ export function profileFor(name: string, role: number, account: Account | undefi
   if (!name || (!account && !games.length)) return
   const pools: Record<string, number> = {}, evidence: Record<string, string> = {}, recent: Record<string, number> = {}
   const counts: Record<string,number> = {}
+  const pointsByLane: Record<string,number> = {}
   const mastery: Record<string, number> = {}
   const mains = account?.mains || []
   const laneGames = games.filter(g => g.role === role)
@@ -51,6 +53,7 @@ export function profileFor(name: string, role: number, account: Account | undefi
       // Log scaling keeps very old accounts from dominating the score.
       const points = Math.log1p(main.championPoints / 10000) / Math.log(31)
       const familiarity = .6 * Math.min(1, points) + .4 * Math.min(1, main.championLevel / 10)
+      pointsByLane[key] = main.championPoints
       mastery[key] = familiarity
       pools[key] = familiarity >= .8 ? 5 : familiarity >= .45 ? 4 : 3
       notes.push('숙련도 Lv.' + main.championLevel + ' · ' + main.championPoints.toLocaleString('ko-KR') + '점')
@@ -75,19 +78,24 @@ export function profileFor(name: string, role: number, account: Account | undefi
   const common = tally(played.map(c=>c.tags[0]).filter(Boolean))
   const style = common && common[1]>=2 && common[1]>laneGames.length/2
     ? {tag:common[0],label:classes[common[0]] || common[0],count:common[1],total:laneGames.length} : undefined
-  return { name, pools, mastery, counts, favorite, style, tier: account?.tier, evidence, recent }
+  const division = account?.ranked.match(/^\S+ (IV|III|II|I)\b/)?.[1]
+  return { name, pools, mastery, division, points:pointsByLane, counts, favorite, style, tier: account?.tier, evidence, recent }
 }
 
 // Only rank players with champion-specific evidence in the open lane.
-export function signature(player: Profile | undefined, key: string) {
+export function signature(player: Profile | undefined, key: string, forBan = false) {
   if (!player) return
   const level = player.pools[key] || 0
   const recent = player.recent?.[key] || 0
-  if (level < 4 && recent < 4) return
+  const laneMain = forBan && (level >= 3 || (player.counts?.[key] || 0) >= 2)
+  if (!laneMain && level < 4 && recent < 4) return
   const rank = tiers.indexOf(player.tier || '')
   const mastery = player.mastery?.[key] ?? (level === 5 ? 1 : level === 4 ? .65 : 0)
   const power = 48 + 27 * mastery + (rank < 0 ? 0 : rank * 2) + Math.min(7, recent)
-  return { name:player.name, tier:player.tier, power,
+  const division = ['IV','III','II','I'].indexOf(player.division || '')
+  const rankOrder = rank < 0 ? 0 : 1 + rank * 4 + Math.max(0,division)
+  return { name:player.name, tier:player.tier, power, rankOrder, mastery,
+    points:player.points?.[key] || 0, rankLabel:[player.tier,player.division].filter(Boolean).join(' ') || '미배치',
     evidence:player.evidence?.[key] || (level >= 4 ? '숙련 ' + level + '/5' : '최근 반복 픽') }
 }
 

@@ -114,3 +114,17 @@ test('고티어 상대 주력 밴은 숙련 한 단계 차이를 넘고, 우리 
   assert.ok(picks.find(x=>x.id==='Jinx')!.tierBonus>0)
   assert.equal(picks.find(x=>x.id==='Sivir')!.tierBonus,0)
 })
+
+test('실버 III 미드의 라인 주력은 브론즈 I 고숙련 탑보다 먼저 밴한다',()=>{
+  const list = ['Anivia','Hwei','Ahri'].map((id,i)=>({id,key:String(i+1),name:id,tags:[],image:{full:''}}))
+  const map = new Map(list.map(c=>[Number(c.key),c]))
+  const top = profileFor('Top',0,{...account,tier:'BRONZE',ranked:'BRONZE I · 15 LP',
+    mains:[{championId:1,championLevel:18,championPoints:167313}]},
+    [{championId:1,role:0,win:true}],map,data)
+  const mid = profileFor('Mid',2,{...account,tier:'SILVER',ranked:'SILVER III · 71 LP',
+    mains:[{championId:2,championLevel:4,championPoints:12000},{championId:3,championLevel:3,championPoints:7000}]},[],map,data)
+  const bans = recommend(list,data,{},[],[],[],[],[top,undefined,mid],true)
+  assert.deepEqual(bans.map(x=>x.id),['Hwei','Ahri','Anivia'])
+  assert.equal(bans[0].target?.rankLabel,'SILVER III')
+  assert.ok(bans[1].score>bans[2].score)
+})
