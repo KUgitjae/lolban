@@ -275,10 +275,13 @@ main.draft{width:96%;max-width:1700px}
 .fearless{background:#101e30;border:1px solid #283d56;border-radius:8px;padding:7px 11px;font-size:12px;margin:6px 0}
 .fearless strong{float:right;color:#f1cf92}
 .fearless summary{cursor:pointer;color:#c7d7ed;width:fit-content}
-.round-lanes{clear:both;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:5px;padding-top:6px}
-.round-lanes div{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;background:#192a40;border-radius:5px;padding:5px 8px}
-.round-lanes span{color:#9bd6ff}
-.round-lanes span:last-child{color:#ffabb6}
+.round-lanes{clear:both;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;padding-top:5px}
+.round-lanes>div{display:grid;grid-template-columns:1fr 1fr;gap:3px;background:#192a40;border-radius:5px;padding:4px 2px}
+.round-lanes b{grid-column:1/-1;text-align:center;font-size:11px;color:#c7d7ed}
+.round-lanes>div>span{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:2px;min-width:0}
+.round-lanes>div>span:last-child{justify-content:flex-start}
+.round-lanes img{display:block;width:clamp(20px,6vw,30px);height:auto;aspect-ratio:1;border-radius:4px}
+.round-lanes>div:nth-child(6){grid-column:1/-1}
 .draft .next-game{background:#f3d397;color:#142130;font-weight:700;border-radius:6px;padding:10px 16px}
 .report-mains em{display:block;font-style:normal;color:#b3c5dd;font-size:10px;white-space:normal;overflow-wrap:anywhere}
 .forecast sup{font-size:8px;color:#93aaca;margin-left:2px}

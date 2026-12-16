@@ -232,16 +232,23 @@ export default function Page() {
       </div>
       {d.mode === 2 && <div>소문자 밴 · 대문자 픽 · b 블루 / r 레드 (블루 시작 기준) <input aria-label="순서 입력" value={custom} onChange={e => write(e.target.value)} /><button onClick={() => configure({ custom })}>적용</button></div>}
       {!!series.length && <section className="fearless" key={series.length}>
-        <strong>피어리스 · {series.length+1}세트 · {locked.length}명 제외</strong>
+        <strong>피어리스 · {series.length+1}세트</strong>
         {series.map((round,i)=><details key={i} open={i===series.length-1}>
           <summary>{i+1}세트 {i===series.length-1 ? '전판 픽' : '픽'}</summary>
           <div className="round-lanes">
             {[...roles,'미확정'].map((label,index)=>{
               const role = index===roles.length ? -1 : index
-              const lane = (picks:Draft['history'])=>picks.filter(p=>p.role===role).map(p=>name(p.id)).join(', ')
+              const lane = (picks:Draft['history'])=>picks.filter(p=>p.role===role)
               const ours=lane(round.ours), theirs=lane(round.theirs)
-              if (!ours && !theirs) return null
-              return <div key={label}><b>{label}</b><span>우리 {ours || '—'}</span><span>상대 {theirs || '—'}</span></div>
+              if (!ours.length && !theirs.length) return null
+              return <div key={label}>
+                <b>{label}</b>
+                {[ours,theirs].map((picks,side)=><span key={side}>
+                  {picks.map(p=><span key={p.id} role="img" aria-label={(side ? '상대 ' : '우리 ')+name(p.id)} title={name(p.id)}>
+                    <Portrait c={champ(p.id)} v={v}/>
+                  </span>)}
+                </span>)}
+              </div>
             })}
           </div>
         </details>)}
