@@ -1,4 +1,5 @@
 'use client'
+import { seedMembers } from '../lib/members'
 import Members, { riotId } from './Members'
 import { useDraftPlayers } from './useDraftPlayers'
 import Home from './Home'
@@ -13,7 +14,7 @@ import Grid, { Portrait } from './Grid'
 import { useRoster } from './roster'
 import Scout from './Scout'
 
-const empty = { draft: initial, members: [] as string[], slots: Array(10).fill('') as string[], games: [] as { date: string, win: boolean, draft: Draft }[] }
+const empty = { draft: initial, members: seedMembers([]), seeded: true, slots: Array(10).fill('') as string[], games: [] as { date: string, win: boolean, draft: Draft }[] }
 const key = 'lolban-v2'
 export default function Page() {
   const { list, v, error } = useRoster()
@@ -58,7 +59,7 @@ export default function Page() {
           warn('이전 밴픽의 팀별 픽을 보존하기 위해 선시작 팀을 블루로 복원했습니다.')
         }
         delete prev.draft.red
-        save({ ...prev, members: [...ids.values()], slots })
+        save({ ...prev, members: seedMembers([...ids.values()], prev.seeded === true), seeded: true, slots })
         write(prev.draft.custom)
       }
       else write(initial.custom)
