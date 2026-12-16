@@ -11,7 +11,7 @@ import { coverage, suits, infer, openRoles } from '../lib/tactics'
 
 import { useEffect, useMemo, useState } from 'react'
 import { roles, presets, sequence } from '../lib/config'
-import { initial, move, order, team, valid, swapColors, assignLane, type Draft } from '../lib/draft'
+import { initial, move, nextGame, lockedPicks, order, team, valid, swapColors, assignLane, type Draft } from '../lib/draft'
 import { rankCandidates, recommend, currentMeta, confidence, smooth, type Pro } from '../lib/engine'
 import type { Data } from '../lib/stats'
 import Grid, { Portrait } from './Grid'
@@ -99,7 +99,9 @@ export default function Page() {
     }
     window.addEventListener('keydown', handler); return () => window.removeEventListener('keydown', handler)
   }, [tab,state,future])
-  const used = d.history.map(x => x.id)
+  const series = d.series || []
+  const locked = lockedPicks(d)
+  const used = [...locked,...d.history.map(x=>x.id)]
   const other = d.side === 'B' ? 'R' : 'B'
   const sides = [d.side, other]
   const lineups = { B: infer(team(d,'B'), data), R: infer(team(d,'R'), data) }
@@ -134,7 +136,7 @@ export default function Page() {
   function configure(change: Partial<Draft>) {
     const next = { ...d, ...change, history: [] }
     if (!order(next)) return alert('블루로 시작하고 각 팀 밴 수와 5픽을 확인하세요.')
-    if (!used.length || confirm('현재 드래프트를 초기화할까요?')) { write(next.custom); update(next) }
+    if (!d.history.length || confirm('현재 드래프트를 초기화할까요?')) { write(next.custom); update(next) }
   }
   function choose(id: string, role = selectedRole) {
     if (!ban && role >= 0 && !remaining(turn).includes(role)) return
@@ -204,7 +206,7 @@ export default function Page() {
     const a = document.createElement('a'); a.href = canvas.toDataURL(); a.download = 'lolban.png'; a.click()
   }
   return <main className={tab === 0 ? 'draft' : ''}><header><button type="button" className="logo" aria-label="LOL BAN 홈으로" onClick={() => open(-1)}>◈ LOL BAN</button><small>KR　{v}</small></header>
-    {tab===-1&&<Home go={open} turn={used.length} members={members.length} games={games.length}/>}
+    {tab===-1&&<Home go={open} turn={d.history.length || series.length} members={members.length} games={games.length}/>}
     <div className="notice" title={status}>{warning} {error ? '챔피언 다운로드 실패 · 연결 후 새로고침' : !v ? '챔피언 불러오는 중…' :
       hasMeta ? data.source + ' · 패치 ' + data.patch + ' · ' + data.games + '경기 · ' + new Date(data.collectedAt!).toLocaleDateString('ko-KR') + ' 집계 · 자체 티어'
       : '현 패치 300경기 이상 최신 집계 없음 · ' + (live?.games ? '최근 KR ' + live.games + '경기 참고' : '역할·조합 기반 추천')}
@@ -216,18 +218,36 @@ export default function Page() {
       <div className="tools">
         <button onClick={() => open(1)}>멤버 관리 · {members.length}명</button>
         <select aria-label="우리 진영" value={d.side} onChange={() => {
-          if (used.length && !confirm('멤버는 팀을 따라 이동하고 진행된 밴픽은 기존 색상에 남습니다. 진영을 바꿀까요?')) return
+          if (d.history.length && !confirm('멤버는 팀을 따라 이동하고 진행된 밴픽은 기존 색상에 남습니다. 진영을 바꿀까요?')) return
           target(-1)
           save(s => ({ ...s, ...swapColors(s.draft, s.slots) }))
         }}><option value="B">우리 블루</option><option value="R">우리 레드</option></select>
         <select aria-label="순서" value={d.mode} onChange={e => configure({ mode: +e.target.value, custom: sequence(0, d.n, '') })}>{presets.map((x, i) => <option key={i} value={i}>{x}</option>)}</select>
         <button onClick={() => configure({ n: 8 - d.n, custom: sequence(0, 8 - d.n, '') })}>{d.n}밴</button>
         <small className="blue-first">블루 선시작</small>
-        <button disabled={!used.length} onClick={undo}>↶ 되돌리기</button><button disabled={!future.length} onClick={redo}>↷ 다시 실행</button><button onClick={() => configure({})}>초기화</button>
+        <button disabled={!d.history.length} onClick={undo}>↶ 되돌리기</button><button disabled={!future.length} onClick={redo}>↷ 다시 실행</button><button onClick={() => configure({})}>{series.length ? '이번 판 초기화' : '초기화'}</button>
+        {!!series.length && <button onClick={()=>{
+          if (confirm('이번 판과 피어리스 제외 목록을 초기화할까요?')) update({...d,history:[],series:[]})
+        }}>새 시리즈</button>}
       </div>
       {d.mode === 2 && <div>소문자 밴 · 대문자 픽 · b 블루 / r 레드 (블루 시작 기준) <input aria-label="순서 입력" value={custom} onChange={e => write(e.target.value)} /><button onClick={() => configure({ custom })}>적용</button></div>}
-      <section className="turn"><h1 aria-live="polite">{turn ? (mine ? '우리 팀' : '상대 팀') + (ban ? ' 밴' : ' 픽') + '  ' + (used.length + 1) + ' / ' + seq.length : '드래프트 완료'}</h1>
-        <div className="track">{[...seq].map((s, i) => <i className={s.toUpperCase()} key={i} style={{ opacity: i <= used.length ? 1 : .24, height: i === used.length ? 12 : 5 }} />)}</div></section>
+      {!!series.length && <section className="fearless" key={series.length}>
+        <strong>피어리스 · {series.length+1}세트 · {locked.length}명 제외</strong>
+        {series.map((round,i)=><details key={i} open={i===series.length-1}>
+          <summary>{i+1}세트 {i===series.length-1 ? '전판 픽' : '픽'}</summary>
+          <div className="round-lanes">
+            {[...roles,'미확정'].map((label,index)=>{
+              const role = index===roles.length ? -1 : index
+              const lane = (picks:Draft['history'])=>picks.filter(p=>p.role===role).map(p=>name(p.id)).join(', ')
+              const ours=lane(round.ours), theirs=lane(round.theirs)
+              if (!ours && !theirs) return null
+              return <div key={label}><b>{label}</b><span>우리 {ours || '—'}</span><span>상대 {theirs || '—'}</span></div>
+            })}
+          </div>
+        </details>)}
+      </section>}
+      <section className="turn"><h1 aria-live="polite">{turn ? (mine ? '우리 팀' : '상대 팀') + (ban ? ' 밴' : ' 픽') + '  ' + (d.history.length + 1) + ' / ' + seq.length : '드래프트 완료'}</h1>
+        <div className="track">{[...seq].map((s, i) => <i className={s.toUpperCase()} key={i} style={{ opacity: i <= d.history.length ? 1 : .24, height: i === d.history.length ? 12 : 5 }} />)}</div></section>
       <div className="analysis">{sides.map(s=>{
  const picks=team(d,s)
  const tags=coverage(picks)
@@ -276,6 +296,7 @@ export default function Page() {
           </details> : <p>이 라인의 후보가 없습니다. 전체 라인을 확인하세요.</p>}</>}
           <Grid list={selectedRole < 0 || !mine ? list : list.filter(c => suits(c.id,selectedRole)||live?.base?.[c.id+':'+selectedRole]?.n||data.base?.[c.id + ':' + selectedRole]?.n >= 30)} v={v} used={used} choose={id => choose(id, mine ? selectedRole : -1)} /></> : <article>
           {sides.map(s => <p className="whitespace-pre-line" key={s}>{summary(s)}</p>)}
+          <button className="next-game" onClick={()=>{ inspect(''); update(nextGame(d,data)) }}>다음 판 · 피어리스 →</button>
           <button onClick={image}>이미지 저장</button>
           {[true, false].map(win => <button key={String(win)} onClick={() => { save({ ...state, games: [{ date: new Date().toLocaleString('ko'), win, draft: d }, ...games] }); open(3) }}>{win ? '승리' : '패배'} 기록</button>)}</article>}
       </div>{panel(other)}</div></>}

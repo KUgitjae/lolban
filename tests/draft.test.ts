@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { initial, order, move, valid, team, assignLane, swapColors } from '../lib/draft.ts'
+import { initial, nextGame, lockedPicks, order, move, valid, team, assignLane, swapColors } from '../lib/draft.ts'
 test('드래프트 전 과정 및 복원', () => {
   for (const mode of [0, 1]) for (const n of [3, 5]) {
     let d = { ...initial, mode, n }
@@ -46,4 +46,24 @@ test('라인 이동은 추정 라인 기준으로 교환하고 픽 순서와 상
   assert.equal(assignLane(d,'R',shown,'Garen',1),d)
   const moved = assignLane(swapped,'R',team(swapped,'R'),'Ahri',0)
   assert.deepEqual(team(moved,'R').map(p=>p.role),[0,2])
+})
+
+import { fresh } from '../lib/stats.ts'
+test('피어리스는 양 팀 픽만 누적하고 밴과 진행 순서를 초기화한다',()=>{
+  const data = fresh('16.1','KR')
+  const start = {...initial,side:'R'}
+  assert.equal(nextGame(start,data),start)
+  const complete = (draft:typeof initial,prefix:string)=>[...order(draft)].reduce((d,_,i)=>move(d,prefix+i),draft)
+  const first = complete(start,'A')
+  const second = nextGame(first,data)
+  assert.deepEqual(second.series?.[0].ours.map(p=>p.id),team(first,'R').map(p=>p.id))
+  assert.deepEqual(second.history,[])
+  assert.equal(lockedPicks(second).length,10)
+  assert.equal(move(second,team(first,'B')[0].id),second)
+  assert.equal(move(second,team(first,'r')[0].id).history.length,1)
+  const third=nextGame(complete(second,'B'),data)
+  assert.equal(lockedPicks(third).length,20)
+  assert.ok(valid(JSON.parse(JSON.stringify(third))))
+  assert.equal(move(third,team(first,'R')[0].id),third)
+  assert.equal(valid({...third,history:[team(first,'R')[0]]}),false)
 })

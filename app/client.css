@@ -272,3 +272,11 @@ main.draft{width:96%;max-width:1700px}
 .forecast{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;font-size:11px;margin-top:4px}
 .forecast b{color:#edca80;margin-right:3px}
 .lane-board .pick-label{margin-top:4px;color:var(--team)}
+.fearless{background:#101e30;border:1px solid #283d56;border-radius:8px;padding:7px 11px;font-size:12px;margin:6px 0}
+.fearless strong{float:right;color:#f1cf92}
+.fearless summary{cursor:pointer;color:#c7d7ed;width:fit-content}
+.round-lanes{clear:both;display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:5px;padding-top:6px}
+.round-lanes div{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;background:#192a40;border-radius:5px;padding:5px 8px}
+.round-lanes span{color:#9bd6ff}
+.round-lanes span:last-child{color:#ffabb6}
+.draft .next-game{background:#f3d397;color:#142130;font-weight:700;border-radius:6px;padding:10px 16px}
