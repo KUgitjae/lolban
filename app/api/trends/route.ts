@@ -1,4 +1,4 @@
-import { profileCandidate, searchPlayers } from '../../../lib/playerSearch.ts'
+import { profileCandidate } from '../../../lib/playerSearch.ts'
 import { suggestions, type Candidate } from '../../../lib/suggestions.ts'
 import {riot} from '../../../scripts/riot.ts'
 import {aggregate,fresh,type Data} from '../../../lib/stats.ts'
@@ -36,26 +36,32 @@ async function sample(){
  directory = profiles
  return {time,status:data.games?'Riot 연결됨':'Riot 연결됨 · 현 패치 표본 없음',data}
  }catch(e){
+ directory.clear()
  const code=String(e).match(/HTTP (\d+)/)?.[1]
  return {time,status:code==='403'||code==='401'?'Riot 키 만료 또는 권한 확인':code==='429'?'Riot 호출 제한':code?'Riot 오류 '+code:'연결 실패 · Riot / Data Dragon 확인'}
  }
 }
-export async function GET(){
- if(!process.env.RIOT_API_KEY||process.env.ENABLE_SCOUT!=='true')return Response.json({status:'실시간 조회 꺼짐'})
+function enabled() {
+  return !!process.env.RIOT_API_KEY && process.env.ENABLE_SCOUT === 'true'
+}
+async function refresh(){
  if(!cache||Date.now()-cache.time>(cache.data?.games?3600000:120000)){
  pending??=sample().finally(()=>{pending=undefined})
  cache=await pending
  }
- return Response.json(cache,{headers:{'Cache-Control':'no-store'}})
+ return cache
+}
+export async function GET(){
+ if (!enabled()) return Response.json({status:'실시간 조회 꺼짐'})
+ return Response.json(await refresh(),{headers:{'Cache-Control':'no-store'}})
 }
 export async function POST(req: Request) {
   const name = (await req.json().catch(() => null))?.name
   if (typeof name !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N} ]{1,29}$/u.test(name) || name.trim().length < 2)
     return Response.json({}, { status: 400 })
-  let external: Candidate[] = []
-  let unavailable = false
-  try { external = await searchPlayers(name) } catch { unavailable = true }
-  const sample = cache && Date.now() - cache.time < 3600000 ? [...directory.values()] : []
-  const candidates = suggestions(name, [], [], [], undefined, [...external, ...sample])
-  return Response.json({ candidates, unavailable }, { headers: { 'Cache-Control': 'no-store' } })
+  if (!enabled()) return Response.json({ candidates: [], scope: 'local' })
+  const snapshot = await refresh()
+  const candidates = suggestions(name, [], [], [], undefined, [...directory.values()])
+  return Response.json({ candidates, scope: snapshot.data ? 'kr' : 'local' },
+    { headers: { 'Cache-Control': 'no-store' } })
 }

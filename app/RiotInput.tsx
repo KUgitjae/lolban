@@ -11,6 +11,7 @@ export default function RiotInput({ value, change, label, ids, version, disabled
   const [active, select] = useState(-1)
   const [recent, remember] = useState<string[]>([])
   const [results, setResults] = useState<Candidate[]>([])
+  const [scope, setScope] = useState('local')
   const [remote, update] = useState<Candidate>()
   const [message, report] = useState('')
   const [composing, compose] = useState(false)
@@ -34,8 +35,9 @@ export default function RiotInput({ value, change, label, ids, version, disabled
     if (!open || composing) return
     const name = query.split('#')[0].trim()
     const exact = /^[\p{L}\p{N}][\p{L}\p{N} ]{1,29}#[\p{L}\p{N}]{2,10}$/u.test(query)
+    if (query.endsWith('#')) report('태그를 이어 입력하세요')
     if (!exact && !/^[\p{L}\p{N}][\p{L}\p{N} ]{1,29}$/u.test(name)) return
-    report(exact ? 'Riot 조회 중…' : '소환사 검색 중…')
+    report(exact ? 'Riot 조회 중…' : query.endsWith('#') ? '태그를 이어 입력하세요' : '소환사 검색 중…')
     const controller = new AbortController()
     const timer = setTimeout(async () => {
       try {
@@ -46,13 +48,14 @@ export default function RiotInput({ value, change, label, ids, version, disabled
         if (!exact) {
           select(-1)
           setResults(data.candidates || [])
-          report(!res.ok || data.unavailable ? '외부 검색 연결 실패 · KR 표본과 저장 기록만 표시합니다' : '')
+          setScope(data.scope)
+          report(res.ok ? '' : '현재 저장 기록에서만 검색할 수 있습니다.')
         } else if (res.ok) {
           select(-1); update({ ...data, source: 'KR' })
           report('')
         } else report(res.status === 404 ? '해당 태그의 KR 계정 없음 · 다른 태그를 확인하세요' :
           res.status === 429 ? '조회 제한 · 잠시 후 다시 입력하세요' : '실시간 조회 불가 · 브라우저 기록에서 검색')
-      } catch { if (!controller.signal.aborted) report('실시간 조회 실패') }
+      } catch { if (!controller.signal.aborted) report(exact ? '프로필을 조회할 수 없습니다.' : '현재 저장 기록에서만 검색할 수 있습니다.') }
     }, exact ? 550 : 300)
     return () => { clearTimeout(timer); controller.abort() }
   }, [query, value, open, composing])
@@ -89,7 +92,7 @@ export default function RiotInput({ value, change, label, ids, version, disabled
         }
       }} />
     {visible && <div className="riot-menu">
-      <small>소환사 프로필 <span>두 글자부터 OP.GG 검색</span></small>
+      <small>소환사 프로필 <span>{scope === 'kr' ? 'KR 경기 참가자 · 저장 기록' : '멤버 · 최근 기록'}</span></small>
       <div id={list} role="listbox" aria-label="Riot ID 후보">
         {rows.map((item, i) => {
           const [name, tag] = item.id.split('#')
@@ -106,11 +109,13 @@ export default function RiotInput({ value, change, label, ids, version, disabled
           </button>
         })}
       </div>
-      {(message || !rows.length) && <small role="status">{message || (query.length < 2 ? '이름을 두 글자 이상 입력하세요' : '일치하는 후보 없음 · 이름#태그로 직접 입력')}</small>}
-      {query.length >= 2 && <a className="search-more" href={'https://op.gg/ko/search?region=kr&q=' + encodeURIComponent(query)}
-        target="_blank" rel="noopener noreferrer" onMouseDown={e => e.preventDefault()}>
-        <i aria-hidden="true">⌕</i><span>{query}<small>OP.GG에서 소환사 검색 ↗</small></span>
-      </a>}
+      {(message || !rows.length) && <small role="status">{message || (query.length < 2 ? '이름을 두 글자 이상 입력하세요' : '기록에 없는 계정은 이름#태그로 입력하세요')}</small>}
+      {query.length >= 2 && !query.includes('#') && <button type="button" className="add-tag"
+        onMouseDown={e => e.preventDefault()} onClick={() => {
+          change(query + '#')
+          show(true)
+          select(-1)
+        }}>태그 직접 입력 · {query}#</button>}
     </div>}
   </div>
 }
