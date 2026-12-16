@@ -118,7 +118,7 @@ export default function Page() {
       ;['B', 'R'].forEach((s, i) => { ctx.fillStyle = i ? '#ff9299' : '#88ccff'; summary(s).split('\n').forEach((x, j) => ctx.fillText(x, 60, 90 + 320 * i + 52 * j, 980)) })
     const a = document.createElement('a'); a.href = canvas.toDataURL(); a.download = 'lolban.png'; a.click()
   }
-  return <main className={tab === 0 ? 'draft' : ''}><header><strong className="logo">◈ LOL BAN</strong><small>KR　{v}</small></header>
+  return <main className={tab === 0 ? 'draft' : ''}><header><button type="button" className="logo" aria-label="LOL BAN 홈으로" onClick={() => open(-1)}>◈ LOL BAN</button><small>KR　{v}</small></header>
     {tab===-1&&<Home go={open} turn={used.length} members={members.length} games={games.length} data={data} live={hasMeta ? undefined : live} status={status} list={list} v={v}/>}
     <div className="notice">{warning} {error ? '챔피언 다운로드 실패 · 연결 후 새로고침' : !v ? '챔피언 불러오는 중…' :
       hasMeta ? data.source + ' · 패치 ' + data.patch + ' · ' + data.games + '경기 · ' + new Date(data.collectedAt!).toLocaleDateString('ko-KR') + ' 집계 · 자체 티어'
