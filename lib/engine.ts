@@ -1,4 +1,4 @@
-import { signature, pressure, type Profile } from './personal.ts'
+import { signature, laneThreat, type Profile } from './personal.ts'
 import { infer, suits, tactical, openRoles } from './tactics.ts'
 import { roles, weights, banWeights } from './config.ts'
 import type { Champ } from './search.ts'
@@ -136,13 +136,7 @@ export function rankCandidates(list: Champ[], data: Data, pro: Pro, used: string
       const w = weights
       score = (w.mastery * skill + w.counter * clamp(50 + counter * 600) + w.balance * clamp(balance + Math.max(0, flex - 1) * 5) + w.synergy * clamp(50 + syn * 600) + w.pro * professional + w.base * meta) / 100
     }
-    if (level || form) {
-      const opponent = (ban ? ours : theirs)[r]
-      const gap = pressure(player, opponent)
-      const rankEffect = ban ? gap : -gap
-      score += form + rankEffect + (ban ? 0 : Math.max(0,form)*.6)
-      if (gap) reasons.push(player?.tier + ' vs ' + opponent?.tier + ' · ' + (ban ? '상대 주력 위협' : '안정적인 숙련 픽') + ' ' + (rankEffect > 0 ? '+' : '') + rankEffect)
-    }
+    if (form) score += form + (ban ? 0 : Math.max(0,form)*.6)
     if (fixed && counter > 0) {
       const bonus = Math.min(8, counter * 160)
       score += bonus
@@ -178,6 +172,20 @@ export function rankCandidates(list: Champ[], data: Data, pro: Pro, used: string
       reasons.push([action, threat.name, threat.tier, threat.evidence].filter(Boolean).join(' · '))
       if (!ban) score += threat.power * (level || form ? .12 : .05)
     }
+    // Score only actionable threats. Keep rank separate from win-rate estimates.
+    const danger = laneThreat(theirs[r],ours[r])
+    const favorable = fixed && counter > 0 && (pairs[k+'-'+key(fixed.id,r)]?.n || 0) >= 30
+    const risk = !ban && fixed && counter < -.015
+    const weight = ban
+      ? protectedPick ? 0 : target ? 1 : favorable ? .7 : level || form ? .4 : 0
+      : risk ? -.5 : favorable ? .85 : level || form ? .7 : target ? .4 : 0
+    const tierBonus = Math.round(danger * weight)
+    const action = ban ? target ? '주력 차단' : favorable ? '선픽 보호' : '최근·숙련 픽 견제'
+      : risk ? '불리한 상성' : favorable ? '맞라인 대응' : level || form ? '익숙한 픽 우대' : '주력 선점'
+    const tierReason = tierBonus ? '상대 ' + roles[r] + ' ' + theirs[r]?.tier +
+      (ours[r]?.tier ? ' vs 우리 ' + ours[r]?.tier : '') + ' · ' + action : ''
+    if (tierReason) reasons.push(tierReason)
+    if (!ban || !target) score += tierBonus
     const short = protectedPick ? '우리 주력 보호' :
       target ? (ban ? '저격 · ' : '선점 · ') + target.name.split('#')[0] :
       fixed && counter > .015 ? (names.get(fixed.id) || fixed.id) + (ban ? ' 보호' : ' 카운터') :
@@ -193,7 +201,7 @@ export function rankCandidates(list: Champ[], data: Data, pro: Pro, used: string
     const duel = fixed && pair && pair.n >= 30 ? {
       n: pair.n, lift: counter, rate: clamp((wr - smooth(base[key(fixed.id,r)], .5, 200) + .5 + counter) * 100) / 100
     } : undefined
-    candidates.push({ id, r, duel, tier, target, short, fit, personal: Boolean(level || form), score: clamp(score), reasons, estimate, n, category, delta: null as number | null })
+    candidates.push({ id, r, tierBonus, tierReason, duel, tier, target, short, fit, personal: Boolean(level || form), score: clamp(score), reasons, estimate, n, category, delta: null as number | null })
   }
   for (const r of free) {
     const options = candidates.filter(x => x.r === r && x.estimate !== null)
@@ -205,7 +213,7 @@ export function rankCandidates(list: Champ[], data: Data, pro: Pro, used: string
   // A supported target outranks generic bans. Keep tactical scores for ordering peers.
   if (ban && candidates.some(x => x.target)) {
     for (const x of candidates) {
-      x.score = x.target ? 60 + .27 * x.target.power + .13 * x.score : .59 * x.score
+      x.score = x.target ? clamp(60 + .17 * x.target.power + .09 * x.score + x.tierBonus) : .59 * x.score
     }
   }
   return candidates.sort((a, b) => b.score - a.score)

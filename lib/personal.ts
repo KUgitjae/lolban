@@ -23,6 +23,13 @@ export function pressure(player?: Profile, opponent?: Profile) {
   return a < 0 || b < 0 ? 0 : Math.max(-3, Math.min(3, a - b))
 }
 
+// Absolute tier still matters when only the opposing roster is assigned.
+export function laneThreat(enemy?: Profile, ally?: Profile) {
+  const rank = tiers.indexOf(enemy?.tier || '')
+  if (rank < 0) return 0
+  return Math.min(14, rank + 2 * Math.max(0, pressure(enemy, ally)))
+}
+
 export function profileFor(name: string, role: number, account: Account | undefined,
   games: Form, roster: Map<number, Champ>, data: Data): Profile | undefined {
   if (!name || (!account && !games.length)) return

@@ -100,3 +100,17 @@ test('숙련도 순위와 라인별 예상 픽은 별도로 계산하고 KR 후�
   assert.deepEqual(likelyPicks(p,3,[],champs,d).map(x=>[x.id,x.personal]),[['Ashe',true],['Jinx',true],['Sivir',false]])
   assert.deepEqual(likelyPicks(p,3,['Ashe'],champs,d).map(x=>x.id),['Jinx','Sivir'])
 })
+
+test('고티어 상대 주력 밴은 숙련 한 단계 차이를 넘고, 우리 티어가 낮으면 격차도 반영',()=>{
+  const top = {name:'Top',tier:'SILVER',pools:{'Garen:0':5}}
+  const bot = {name:'Bot',tier:'MASTER',pools:{'Ashe:3':4}}
+  const foes = [top,undefined,undefined,bot]
+  const bans = recommend(champs,data,{},[],[],[],[],foes,true)
+  assert.equal(bans[0].id,'Ashe')
+  assert.ok(bans[0].tierReason.includes('MASTER'))
+  const gap = recommend(champs,data,{},[],[],[],us,foes,true)
+  assert.ok(gap[0].score>bans[0].score)
+  const picks = recommend(champs,data,{},[],[],[],us,foes,false,3)
+  assert.ok(picks.find(x=>x.id==='Jinx')!.tierBonus>0)
+  assert.equal(picks.find(x=>x.id==='Sivir')!.tierBonus,0)
+})

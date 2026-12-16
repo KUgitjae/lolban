@@ -289,6 +289,7 @@ export default function Page() {
           {rec.length > 0 && <div className="top-call">
             <b>종합 1위 선정 이유 · {name(rec[0].id)}</b>
             <span>{explain(rec[0])}</span>
+            {rec[0].tierReason && <small className="block">{rec[0].tierReason}</small>}
           </div>}
           {rec.length ? <details className="evidence"><summary>추천 근거 {rec.some(x => x.personal) && '· ★ 배정 멤버 주력'} · 점수는 승률이 아닙니다</summary>
             {rec.map(x => <p key={x.id}><b>{name(x.id)} · {roles[x.r]} · {x.score.toFixed(1)}점</b> {explain(x)}<br/>{x.reasons.join(' · ')}
