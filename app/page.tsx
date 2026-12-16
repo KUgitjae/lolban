@@ -163,10 +163,10 @@ export default function Page() {
           <button onClick={image}>이미지 저장</button>
           {[true, false].map(win => <button key={String(win)} onClick={() => { save({ ...state, games: [{ date: new Date().toLocaleString('ko'), win, draft: d }, ...games] }); open(3) }}>{win ? '승리' : '패배'} 기록</button>)}</article>}
       </div>{panel('R')}</div></>}
-    {tab === 1 && <><Members ids={members} change={ids => save({
+    {tab === 1 && <><Members version={v} ids={members} change={ids => save({
       ...state, members: ids, slots: slots.map(id => ids.includes(id) ? id : '')
     })} /><div className="tools"><button onClick={() => open(0)}>밴픽으로</button></div></>}
-    {tab === 2 && <Scout list={list} data={data} pro={pro} />}
+    {tab === 2 && <Scout members={members} version={v} list={list} data={data} pro={pro} />}
     {tab === 3 && <article><h2>내전 기록 · {games.filter(g => g.win).length}승 {games.filter(g => !g.win).length}패</h2>{games.map((g, i) => <p key={i}>{g.date} · {g.win ? '승' : '패'} · 우리 {g.draft.side} · {g.draft.history.map(x => name(x.id)).join(' → ')}</p>)}</article>}
     {tab !== -1 && <div className="tools"><button onClick={() => open(-1)}>홈으로</button></div>}
     <footer>{pro.sources?.map((url, i) => <a href={url} key={url}>경기 {i + 1}　</a>)}LOL BAN isn’t endorsed by Riot Games and doesn’t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</footer></main>

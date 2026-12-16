@@ -1,10 +1,11 @@
+import RiotInput from './RiotInput'
 import { useEffect, useState } from 'react'
 import { roles } from '../lib/config'
 import { recommend, type Pro } from '../lib/engine'
 import type { Data } from '../lib/stats'
 import type { Champ } from '../lib/search'
 type Row = { id: string, win: boolean, k: number, d: number, a: number, cs: number }
-export default function Scout({ list, data, pro }: { list: Champ[], data: Data, pro: Pro }) {
+export default function Scout({ list, data, pro, members, version }: { members: string[], version: string, list: Champ[], data: Data, pro: Pro }) {
   const [rows, set] = useState<Row[][]>([]), [role, line] = useState(2), [msg, say] = useState('')
   const [saved,remember]=useState<string[]>([]),[fields,fill]=useState(['',''])
   const store='lolban-scout-ids'
@@ -31,9 +32,10 @@ export default function Scout({ list, data, pro }: { list: Champ[], data: Data, 
         if(v.rows)persist([...new Set([...ids,...saved])].slice(0,12));set(v.rows || []); say(v.error || '')
       } catch { say('서버 연결 실패') }
     }}>
-      {['나', '맞라이너'].map((x,i) => <input key={x} list="riot-ids" value={fields[i]} required name="id" placeholder={x + ' · 닉네임#KR1'} aria-label={x} onChange={e=>{fill(fields.map((s,j)=>i===j?e.target.value:s));set([])}} disabled={msg === '조회 중…'} />)}
+      {['나', '맞라이너'].map((x,i) => <RiotInput key={x} label={x} version={version} ids={members} value={fields[i]}
+        change={id => { fill(fields.map((s,j) => i===j ? id : s)); set([]) }} disabled={msg === '조회 중…'} />)}
       <select aria-label="분석 라인" value={role} disabled={msg === '조회 중…'} onChange={e => { line(+e.target.value); set([]) }}>{roles.map((r, i) => <option key={r} value={i}>{r}</option>)}</select>
-      <button disabled={msg === '조회 중…'}>비교하기</button></form><datalist id="riot-ids">{saved.map(x=><option key={x} value={x}/>)}</datalist>
+      <button disabled={msg === '조회 중…'}>비교하기</button></form>
     <p>조회에 성공한 ID 12개를 이 브라우저에 저장하고, 다음에 내 ID를 자동 입력합니다.</p>
     {saved.length>0&&<button onClick={()=>{persist([]);fill(['','']);set([])}}>저장 ID 지우기</button>}<p>{msg}</p>
     {rows.map((arr, i) => <section key={i}><h3>{i ? '상대' : '나'} · {arr.length}경기</h3>{freq(arr).map(id => {

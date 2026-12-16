@@ -1,22 +1,24 @@
+import RiotInput from './RiotInput'
 import { useState } from 'react'
 
 export const riotId = /^[^#\r\n]{2,30}#[\p{L}\d]{2,10}$/u
 
-export default function Members({ ids, change }: { ids: string[], change: (ids: string[]) => void }) {
+export default function Members({ ids, change, version }: { version: string, ids: string[], change: (ids: string[]) => void }) {
+  const [value, fill] = useState('')
   const [error, report] = useState('')
   return <article>
     <h2>멤버 관리 · {ids.length}명</h2>
     <p>이 브라우저에 저장한 Riot ID를 밴픽에서 라인별로 선택할 수 있습니다.</p>
     <form className="tools" onSubmit={e => {
       e.preventDefault()
-      const id = String(new FormData(e.currentTarget).get('id')).trim().normalize()
+      const id = value.trim().normalize()
       if (!riotId.test(id) || id.includes(' #')) return report('게임 이름#태그 형식으로 입력하세요.')
       if (ids.some(x => x.toLowerCase() === id.toLowerCase())) return report('이미 저장된 Riot ID입니다.')
       change([...ids, id])
       report('')
-      e.currentTarget.reset()
+      fill('')
     }}>
-      <input name="id" aria-label="Riot ID" placeholder="게임 이름#KR1" required onChange={() => report('')} />
+      <RiotInput label="Riot ID" ids={ids} version={version} value={value} change={id => { fill(id); report('') }} />
       <button>저장</button>
     </form>
     {error && <p role="alert">{error}</p>}
