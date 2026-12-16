@@ -15,3 +15,11 @@ export function valid(d: Draft) {
   return !!order(d) && Array.isArray(d.history) && d.history.length <= order(d).length &&
     d.history.every((x, i) => typeof x.id === 'string' && x.id && d.history.findIndex(y => y.id === x.id) === i && Number.isInteger(x.role) && x.role >= -1 && x.role < 5)
 }
+
+// Saved slots are blue-first. Flip the color of every turn and both rosters together.
+export function swapColors(draft: Draft, slots: string[]) {
+  return {
+    draft: { ...draft, side: draft.side === 'B' ? 'R' : 'B', red: !draft.red },
+    slots: [...slots.slice(5), ...slots.slice(0, 5)]
+  }
+}

@@ -5,7 +5,7 @@ import { coverage, suits, infer } from '../lib/tactics'
 
 import { useEffect, useMemo, useState } from 'react'
 import { roles, presets, sequence } from '../lib/config'
-import { initial, move, order, team, valid, type Draft } from '../lib/draft'
+import { initial, move, order, team, valid, swapColors, type Draft } from '../lib/draft'
 import { recommend, currentMeta, confidence, smooth, type Pro } from '../lib/engine'
 import type { Data } from '../lib/stats'
 import Grid, { Portrait } from './Grid'
@@ -67,6 +67,7 @@ export default function Page() {
   }, [tab])
   const used = d.history.map(x => x.id)
   const other = d.side === 'B' ? 'R' : 'B'
+  const sides = [d.side, other]
   const lineups = { B: infer(team(d,'B'), data), R: infer(team(d,'R'), data) }
   const lineup = (side: string) => side === 'B' ? lineups.B : lineups.R
   const remaining = (side: string) => roles.map((_, i) => i).filter(i => !lineup(side).some(p => p.role === i))
@@ -120,7 +121,7 @@ export default function Page() {
     const ctx = canvas.getContext('2d')!
     ctx.fillStyle = '#0c1523'; ctx.fillRect(0, 0, 1100, 760)
     ctx.font = '26px sans-serif'
-      ;['B', 'R'].forEach((s, i) => { ctx.fillStyle = i ? '#ff9299' : '#88ccff'; summary(s).split('\n').forEach((x, j) => ctx.fillText(x, 60, 90 + 320 * i + 52 * j, 980)) })
+      sides.forEach((s, i) => { ctx.fillStyle = s === 'R' ? '#ff9299' : '#88ccff'; summary(s).split('\n').forEach((x, j) => ctx.fillText(x, 60, 90 + 320 * i + 52 * j, 980)) })
     const a = document.createElement('a'); a.href = canvas.toDataURL(); a.download = 'lolban.png'; a.click()
   }
   return <main className={tab === 0 ? 'draft' : ''}><header><button type="button" className="logo" aria-label="LOL BAN 홈으로" onClick={() => open(-1)}>◈ LOL BAN</button><small>KR　{v}</small></header>
@@ -132,7 +133,7 @@ export default function Page() {
     {tab === 0 && <>
       <div className="tools">
         <button onClick={() => open(1)}>멤버 관리 · {members.length}명</button>
-        <select aria-label="우리 진영" value={d.side} onChange={e => update({ ...d, side: e.target.value })}><option value="B">우리 블루</option><option value="R">우리 레드</option></select>
+        <select aria-label="우리 진영" value={d.side} onChange={() => save(s => ({ ...s, ...swapColors(s.draft, s.slots) }))}><option value="B">우리 블루</option><option value="R">우리 레드</option></select>
         <select aria-label="순서" value={d.mode} onChange={e => configure({ mode: +e.target.value, custom: sequence(0, d.n, false, '') })}>{presets.map((x, i) => <option key={i} value={i}>{x}</option>)}</select>
         <button onClick={() => configure({ n: 8 - d.n, custom: sequence(0, 8 - d.n, false, '') })}>{d.n}밴</button>
         <button onClick={() => configure({ red: !d.red })}>{d.red ? '레드' : '블루'} 선시작</button>
@@ -141,12 +142,12 @@ export default function Page() {
       {d.mode === 2 && <div>소문자 밴 · 대문자 픽 · b 블루 / r 레드 (블루 시작 기준) <input aria-label="순서 입력" value={custom} onChange={e => write(e.target.value)} /><button onClick={() => configure({ custom })}>적용</button></div>}
       <section className="turn"><h1 aria-live="polite">{turn ? (mine ? '우리 팀' : '상대 팀') + (ban ? ' 밴' : ' 픽') + '  ' + (used.length + 1) + ' / ' + seq.length : '드래프트 완료'}</h1>
         <div className="track">{[...seq].map((s, i) => <i className={s.toUpperCase()} key={i} style={{ opacity: i <= used.length ? 1 : .24, height: i === used.length ? 12 : 5 }} />)}</div></section>
-      <div className="analysis">{['B','R'].map(s=>{
+      <div className="analysis">{sides.map(s=>{
  const picks=team(d,s)
  const tags=coverage(picks)
  const free=remaining(s).map(i=>roles[i])
  return <div key={s} className={s}><b>{s===d.side?'우리':'상대'} · {s==='B'?'블루':'레드'}</b> {tags.join(' · ')||'역할 미확정'}<small>남은 라인 추정　{free.join(' / ')||'없음'}</small></div>
- })}</div><div className="board">{panel('B')}<div className="center">
+ })}</div><div className="board">{panel(d.side)}<div className="center">
         {turn ? <>{mine && <><div className="flex justify-between items-center"><h3>{ban ? '밴' : '픽'} 추천 TOP 10</h3><select aria-label="추천 라인" value={selectedRole} onChange={e => target(+e.target.value)}>
             <option value={-1}>{ban ? '상대' : '우리'} 남은 라인</option>
             {availableRoles.map(i => <option key={i} value={i}>{roles[i]}</option>)}
@@ -167,10 +168,10 @@ export default function Page() {
               {x.estimate !== null && ' · 추정 ' + x.estimate.toFixed(1) + '%'}</p>)}
           </details> : <p>이 라인의 후보가 없습니다. 전체 라인을 확인하세요.</p>}</>}
           <Grid list={selectedRole < 0 || !mine ? list : list.filter(c => suits(c.id,selectedRole)||live?.base?.[c.id+':'+selectedRole]?.n||data.base?.[c.id + ':' + selectedRole]?.n >= 30)} v={v} used={used} choose={choose} /></> : <article>
-          {['B', 'R'].map(s => <p className="whitespace-pre-line" key={s}>{summary(s)}</p>)}
+          {sides.map(s => <p className="whitespace-pre-line" key={s}>{summary(s)}</p>)}
           <button onClick={image}>이미지 저장</button>
           {[true, false].map(win => <button key={String(win)} onClick={() => { save({ ...state, games: [{ date: new Date().toLocaleString('ko'), win, draft: d }, ...games] }); open(3) }}>{win ? '승리' : '패배'} 기록</button>)}</article>}
-      </div>{panel('R')}</div></>}
+      </div>{panel(other)}</div></>}
     {tab === 1 && <><Members list={list} assignments={members.map(id => {
       const slot = slots.indexOf(id)
       if (slot < 0) return '현재 밴픽 미배정'

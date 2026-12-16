@@ -29,7 +29,7 @@ nav button:hover:enabled,nav button[aria-pressed=true]{color:#fff3ce;border-colo
 .leaders img{width:45px;border-radius:50%;border:1px solid #c6a574}
 .analysis{display:flex;justify-content:space-between;margin-bottom:12px;gap:8px;font-size:13px}
 .analysis b{color:var(--team);margin-right:8px}
-.analysis .R{text-align:right}
+.analysis > :last-child{text-align:right}
 aside,article{border-radius:2px}
 .turn{padding:4px 0 12px}
 .turn h1,h3{color:#efd89d}
