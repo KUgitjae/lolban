@@ -1,0 +1,29 @@
+{
+  "name": "lolban",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "node --test tests/*.test.ts",
+    "collect": "node --env-file=.env.local scripts/collect.ts",
+    "pro": "node scripts/pro.ts"
+  },
+  "dependencies": {
+    "next": "^16",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "typescript": "^5.9",
+    "tailwindcss": "^4",
+    "@tailwindcss/postcss": "^4"
+  }
+}
