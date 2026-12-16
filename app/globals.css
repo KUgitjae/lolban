@@ -2,7 +2,7 @@
 :root{color-scheme:dark;background:#090f1a;color:#eef4ff;font:15px/1.55 "Malgun Gothic",sans-serif}
 body{background:radial-gradient(ellipse at top,#172942,transparent 65%);min-height:100vh}
 main{width:min(1480px,96%);margin:auto}
-header,.tools,nav,.track,.slot,.bans,.recs{display:flex;align-items:center;gap:8px}
+header,.tools,nav,.track,.slot,.bans{display:flex;align-items:center;gap:8px}
 header{min-height:76px;justify-content:space-between;border-bottom:1px solid #33425a}
 strong{font:bold italic 24px Arial;color:#ffe2a6}
 small,p,footer,.notice{color:#abbdd4}
@@ -39,11 +39,6 @@ aside select{width:100%;padding:5px;margin-bottom:3px;background:#090f1a77}
 .slot img{width:34%;border-radius:4px}
 .slot select{font-size:12px}
 .center{min-width:0}
-.recs{overflow-x:auto;align-items:stretch;padding:10px 0;scroll-snap-type:x proximity}
-.recs button{text-align:left;flex:0 0 239px;scroll-snap-align:start}
-.recs img{width:36px;float:left;margin-right:9px}
-.recs b{font-size:13px;color:#ffe2a6}
-.recs small{margin-top:4px}
 .gridbox input{width:100%;height:46px;margin:10px 0 16px}
 .portraits{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:12px 6px;overflow:auto;max-height:58vh;align-content:start}
 .portraits button{background:none;border:none;padding:2px;font-size:12px}

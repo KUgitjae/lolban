@@ -1,0 +1,32 @@
+name: KR ranked meta
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 18 * * *'
+concurrency: kr-ranked-meta
+permissions:
+  contents: write
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Collect current patch only
+        env:
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+        run: |
+          test -n "$RIOT_API_KEY" || { echo 'Set RIOT_API_KEY in Actions secrets'; exit 1; }
+          node scripts/collect.ts DIAMOND,MASTER,GRANDMASTER,CHALLENGER 15 0 1 600
+      - name: Publish aggregate only
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add public/stats.json
+          git diff --cached --quiet || git commit -m 'Refresh KR ranked meta'
+          git push origin HEAD:main

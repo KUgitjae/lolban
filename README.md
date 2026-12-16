@@ -48,3 +48,11 @@ git push -u origin main
 ```
 Vercel에서 Add New → Project → lolban → Import → Deploy 합니다. 통계 JSON만 쓸 경우 키를 배포하지 않습니다.
 비공개 저장소도 배포 URL은 공개될 수 있습니다. 접근 보호를 확인하고 공개 운영 전 Riot 제품 등록과 정책을 확인하세요.
+
+## 밴픽 티어 자동 갱신
+
+GitHub 저장소의 Settings → Secrets and variables → Actions에 RIOT_API_KEY를 등록하고 Actions → KR ranked meta → Run workflow로 첫 수집을 실행합니다. 매일 한국 시간 03시 17분에도 실행됩니다. 지속 운영에는 유효한 Riot 키와 Actions의 main 쓰기 권한이 필요합니다. 개발 키는 만료 시 갱신하세요. 집계 결과 public/stats.json만 커밋하며 배포 환경에는 해당 커밋이 반영되어야 합니다.
+
+KR 다이아 I부터 챌린저까지 티어별 최대 15명의 최근 솔로 랭크에서 중복과 10분 미만 경기를 제외합니다. 현 패치 600경기가 목표이며 300경기 미만이면 기존 파일을 보존합니다. 로컬에서는 npm run collect -- DIAMOND,MASTER,GRANDMASTER,CHALLENGER 15 0 1 600 으로 실행합니다.
+
+현 패치 단독 집계, 수집 후 48시간 미만, 전체 300경기 이상, 챔피언별 해당 라인 30픽 이상일 때 자체 등급을 부여합니다. 보정 승률·픽률·밴율 지표의 비중은 픽 55/35/10, 밴 35/25/40입니다. 조합과 상성에 따라 최종 추천 순위가 달라집니다. OP.GG 등급이나 프로 경기 순위가 아닙니다.

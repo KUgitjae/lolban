@@ -10,6 +10,11 @@ const clamp = (n: number) => Math.max(0, Math.min(100, n))
 const key = (id: string, r: number) => id + ':' + r
 const pct = (x: number) => (100 * x).toFixed(1) + '%'
 export function confidence(n: number) { return n >= 300 ? '높음' : n >= 100 ? '보통' : n >= 30 ? '낮음' : '부족' }
+export function currentMeta(data: Data, version: string, now = Date.now()) {
+  const age = now - (data.collectedAt || 0)
+  return data.currentOnly && data.games >= 300 && data.patch === version.split('.').slice(0, 2).join('.') && age >= 0 && age < 48 * 3600000
+}
+
 export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], ally: Pick[], enemy: Pick[], ours: Profile[], theirs: Profile[], ban: boolean, focus = -1, live?: Data) {
   const base = data.base || {}, pairs = data.pairs || {}, pc = pro.counts || {}
   ally=infer(ally,data)
@@ -101,6 +106,17 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
     const tactic=tactical(c,ban?enemy:ally,ban?ally:enemy,ban)
     score+=tactic.bonus
     reasons.push(...tactic.reasons)
+    // Shrink small win samples toward 50%. Ban pressure matters more on ban turns.
+    let tier = ''
+    if (data.currentOnly && data.games >= 300 && s?.n >= 30) {
+      const presence = clamp(500 * s.n / (2 * data.games))
+      const pressure = clamp(300 * (data.bans[id] || 0) / data.games)
+      const power = ban ? .35 * meta + .25 * presence + .4 * pressure
+                        : .55 * meta + .35 * presence + .1 * pressure
+      tier = power >= 70 ? 'S' : power >= 55 ? 'A' : power >= 40 ? 'B' : 'C'
+      score += (power - 35) * .4
+      reasons.push('KR ' + tier + '티어 · 라인 ' + s.n + '픽')
+    }
     if(live?.games && (recent||bans)){
       score+=Math.min(12,(recent+(ban?bans*1.5:0))*32/(live.games+12))
       reasons.push('최근 '+live.games+'전 · 해당 라인 '+recent+'픽 / '+bans+'밴')
@@ -108,7 +124,7 @@ export function recommend(list: Champ[], data: Data, pro: Pro, used: string[], a
     const estimate = !ban && s?.n >= 100 ? clamp((wr + .6 * counter + .4 * syn) * 100) : null
     const n = Math.round(Math.min(s?.n || 0, ...samples))
     const category = ban ? '밴' : counter > .015 ? '카운터' : balance > 50 ? '조합 보완' : s && s.n < .02 * data.games ? '깜짝픽' : '안정적'
-    candidates.push({ id, r, score: clamp(score), reasons, estimate, n, category, delta: null as number | null })
+    candidates.push({ id, r, tier, score: clamp(score), reasons, estimate, n, category, delta: null as number | null })
   }
   for (const r of free) {
     const options = candidates.filter(x => x.r === r && x.estimate !== null)

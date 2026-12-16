@@ -6,7 +6,7 @@ import { coverage, suits, infer } from '../lib/tactics'
 import { useEffect, useMemo, useState } from 'react'
 import { roles, presets, sequence } from '../lib/config'
 import { initial, move, order, team, valid, type Draft } from '../lib/draft'
-import { recommend, confidence, smooth, type Pro } from '../lib/engine'
+import { recommend, currentMeta, confidence, smooth, type Pro } from '../lib/engine'
 import type { Data } from '../lib/stats'
 import Grid, { Portrait } from './Grid'
 import { useRoster } from './roster'
@@ -19,7 +19,9 @@ export default function Page() {
   const [state, save] = useState(empty), [ready, init] = useState(false), [tab, open] = useState(-1)
   const [status,report]=useState('Riot 연결 확인 중…')
   const [live,recent]=useState<Data>()
-  const [data, stats] = useState<Data>({} as Data), [pro, pros] = useState<Pro>({})
+  const [snapshot, stats] = useState<Data>({} as Data), [pro, pros] = useState<Pro>({})
+  const hasMeta = currentMeta(snapshot, v)
+  const data = useMemo(() => hasMeta ? snapshot : {} as Data, [snapshot, hasMeta])
   const [focus, target] = useState(-1)
   const [warning, warn] = useState(''), [custom, write] = useState('')
   const { draft: d, members, slots, games } = state
@@ -65,7 +67,7 @@ export default function Page() {
   }, [tab])
   const used = d.history.map(x => x.id)
   const other = d.side === 'B' ? 'R' : 'B'
-  const rec = useMemo(() => tab===0 && mine ? recommend(list, data, pro, used, team(d, d.side), team(d, other), [], [], ban, focus,live) : [], [list, data, pro, state, focus,live,tab])
+  const rec = useMemo(() => tab===0 && mine ? recommend(list, data, pro, used, team(d, d.side), team(d, other), [], [], ban, focus,hasMeta ? undefined : live) : [], [list, data, pro, state, focus,live,tab])
   function configure(change: Partial<Draft>) {
     const next = { ...d, ...change, history: [] }
     if (!order(next)) return alert('각 팀 밴 수와 5픽을 확인하세요.')
@@ -82,7 +84,7 @@ export default function Page() {
     const picks = team(d, side), bans = team(d, side.toLowerCase())
     return <aside className={side} key={side}><h2>{side === 'B' ? '블루' : '레드'} 팀 <small>{side === d.side ? '우리' : '상대'}</small></h2>
       <div className="bans">{Array.from({ length: d.n }, (_, i) => <div key={i} title={bans[i] && name(bans[i].id)} className={turn === side.toLowerCase() && i === bans.length ? 'active' : ''}><Portrait c={champ(bans[i]?.id)} v={v} /></div>)}</div>
-      {roles.map((r, i) => <select key={r} aria-label={side + r} value={slots[i + (side === 'B' ? 0 : 5)]} onChange={e => {
+      {members.length > 0 && roles.map((r, i) => <select key={r} aria-label={side + r} value={slots[i + (side === 'B' ? 0 : 5)]} onChange={e => {
         const a = [...slots]; a[i + (side === 'B' ? 0 : 5)] = e.target.value; save({ ...state, slots: a })
       }}><option value="">{r} · 멤버 선택</option>{members.map(id => <option key={id} value={id} disabled={slots.includes(id) && slots[i + (side === 'B' ? 0 : 5)] !== id}>{r} · {id}</option>)}</select>)}
       {roles.map((_, i) => {
@@ -116,9 +118,12 @@ export default function Page() {
       ;['B', 'R'].forEach((s, i) => { ctx.fillStyle = i ? '#ff9299' : '#88ccff'; summary(s).split('\n').forEach((x, j) => ctx.fillText(x, 60, 90 + 320 * i + 52 * j, 980)) })
     const a = document.createElement('a'); a.href = canvas.toDataURL(); a.download = 'lolban.png'; a.click()
   }
-  return <main><header><strong className="logo">◈ LOL BAN</strong><small>KR　{v}</small></header>
-    {tab===-1&&<Home go={open} turn={used.length} members={members.length} games={games.length} data={data} live={live} status={status} list={list} v={v}/>}
-    <div className="notice">{tab!==-1&&status} {warning} {error ? '챔피언 다운로드 실패 · 연결 후 새로고침' : !v ? '챔피언 불러오는 중…' : ''} {data.games ? data.source + ' · ' + data.patch + ' · 가중 ' + Math.round(data.games) + '전' : live?.games?'최근 KR '+live.games+'경기 · 소표본':'역할 기반 추천'}　{pro.games ? '프로 ' + pro.games + '경기' : '프로 자료 없음'} · 랭크 기반 추정은 내전과 다를 수 있습니다.</div>
+  return <main className={tab === 0 ? 'draft' : ''}><header><strong className="logo">◈ LOL BAN</strong><small>KR　{v}</small></header>
+    {tab===-1&&<Home go={open} turn={used.length} members={members.length} games={games.length} data={data} live={hasMeta ? undefined : live} status={status} list={list} v={v}/>}
+    <div className="notice">{warning} {error ? '챔피언 다운로드 실패 · 연결 후 새로고침' : !v ? '챔피언 불러오는 중…' :
+      hasMeta ? data.source + ' · 패치 ' + data.patch + ' · ' + data.games + '경기 · ' + new Date(data.collectedAt!).toLocaleDateString('ko-KR') + ' 집계 · 자체 티어'
+      : '현 패치 300경기 이상 최신 집계 없음 · ' + (live?.games ? '최근 KR ' + live.games + '경기 참고' : '역할·조합 기반 추천')}
+      {pro.games ? ' · 프로 ' + pro.games + '경기' : ''}</div>
     {tab === 0 && <>
       <div className="tools">
         <button onClick={() => open(1)}>멤버 관리 · {members.length}명</button>
@@ -138,10 +143,21 @@ export default function Page() {
  return <div key={s} className={s}><b>{s==='B'?'블루':'레드'}</b> {tags.join(' · ')||'역할 미확정'}<small>남은 라인 추정　{free.join(' / ')||'없음'}</small></div>
  })}</div><div className="board">{panel('B')}<div className="center">
         {turn ? <>{mine && <><div className="flex justify-between items-center"><h3>{ban ? '밴' : '픽'} 추천 TOP 10</h3>{!ban && <select aria-label="추천 라인" value={focus} onChange={e => target(+e.target.value)}><option value={-1}>전체 라인</option>{roles.map((r, i) => <option key={r} value={i}>{r}</option>)}</select>}</div>
-          <div className="recs">{rec.map((x, i) => <button key={x.id} onClick={() => choose(x.id)}><Portrait c={champ(x.id)} v={v} /><b>{i + 1}. {name(x.id)} · {roles[x.r]} {x.score.toFixed(1)}점</b><small>{x.category} · 신뢰 {confidence(x.n)} ({x.n}전)</small>
-            {x.estimate !== null && <small>추정 {x.estimate.toFixed(1)}% · 평균 대비 {x.delta! >= 0 ? '+' : ''}{x.delta?.toFixed(1)}%p</small>}
-            {x.reasons.map((r, j) => <small key={j}>{r}</small>)}</button>)}
-            {!rec.length && <p>이 라인의 후보가 없습니다. 전체 라인을 확인하세요.</p>}</div></>}
+          <div className="ranking">{rec.map((x, i) => {
+            const detail = [x.category, '신뢰 ' + confidence(x.n), ...x.reasons].join(' · ')
+            return <button key={x.id} className={i < 3 ? 'podium' : 'runner'} title={detail}
+              aria-label={`${i+1}위 ${name(x.id)} ${roles[x.r]} ${ban ? '밴' : '픽'}`} onClick={() => choose(x.id)}>
+              <span className="rank">{i+1}</span>
+              {i < 3 && <Portrait c={champ(x.id)} v={v} />}
+              <b>{name(x.id)}</b>
+              <span className="lane">{roles[x.r]} {x.tier && <em>{x.tier}</em>}</span>
+              <span className="points">{x.score.toFixed(1)}</span>
+            </button>
+          })}</div>
+          {rec.length ? <details className="evidence"><summary>추천 근거 · 점수는 승률이 아닙니다</summary>
+            {rec.map(x => <p key={x.id}><b>{name(x.id)}</b> · {x.category} · {x.reasons.join(' · ')}
+              {x.estimate !== null && ' · 추정 ' + x.estimate.toFixed(1) + '%'}</p>)}
+          </details> : <p>이 라인의 후보가 없습니다. 전체 라인을 확인하세요.</p>}</>}
           <Grid list={focus < 0 || !mine || ban ? list : list.filter(c => suits(c.id,focus)||live?.base?.[c.id+':'+focus]?.n||data.base?.[c.id + ':' + focus]?.n >= 30)} v={v} used={used} choose={choose} /></> : <article>
           {['B', 'R'].map(s => <p className="whitespace-pre-line" key={s}>{summary(s)}</p>)}
           <button onClick={image}>이미지 저장</button>

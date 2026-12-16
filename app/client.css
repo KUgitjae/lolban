@@ -36,7 +36,6 @@ aside,article{border-radius:2px}
 .board .portraits{grid-template-columns:repeat(auto-fill,minmax(51px,1fr));gap:6px 4px;max-height:39vh}
 .board .portraits button{font-size:11px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .board .portraits img{border-radius:1px;margin:0 auto 3px;max-width:48px}
-.recs button{border-top-color:#bc975a;background:#0b1b27}
 .slot{min-height:60px}
 .notice{padding:9px 0}
 @media(max-width:850px){
@@ -52,3 +51,51 @@ aside,article{border-radius:2px}
 }
 .member-row{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #95774755;overflow-wrap:anywhere}
 .member-row button{flex:none}
+.draft header{min-height:40px;padding:4px 0}
+.draft .logo{font-size:18px}
+.draft .notice,.draft .turn{padding:3px 0}
+.draft .tools{margin:4px 0;gap:5px}
+.draft .tools>*{padding:5px 9px;font-size:13px}
+.draft .turn h1{font-size:20px}
+.draft .analysis{margin:3px 0 7px}
+.draft .gridbox input{height:34px;margin:5px 0 8px}
+.draft .board .portraits{max-height:clamp(148px,calc(100dvh - 520px),410px)}
+.ranking{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin:6px 0}
+.ranking button{min-width:0;position:relative;font-variant-numeric:tabular-nums}
+.ranking b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rank,.points,.lane em{color:#f1cd86;font-weight:700;font-style:normal}
+.lane{color:#a7bed1;font-size:12px}
+.podium{grid-column:span 2;display:grid;grid-template-columns:1fr 1fr;justify-items:center;align-items:center;padding:7px 3px 4px;background:linear-gradient(150deg,#1a3748,#091923);border-color:#547588}
+.podium:first-child{border-color:#d6b474;background:linear-gradient(145deg,#493925,#101e29 75%)}
+.podium img{grid-column:span 2;width:54px;aspect-ratio:1;border:1px solid #d7b778;border-radius:50%}
+.podium .rank{position:absolute;left:9px;top:3px;font:bold italic 23px Georgia}
+.podium b{grid-column:span 2;max-width:100%;font-size:16px}
+.runner{grid-column:span 3;display:grid;grid-template-columns:18px 1fr auto 34px;gap:6px;align-items:center;text-align:left;font-size:13px;padding:4px 8px;background:#0d202e}
+.runner .points{text-align:right}
+.runner:last-child:nth-child(even){grid-column:span 6}
+.evidence{font-size:12px;color:#a7bed1}
+.evidence summary{cursor:pointer}
+.evidence p{margin:5px 0}
+@media(min-width:851px){
+.draft aside{padding:9px;min-width:0}
+.draft aside h2{font-size:17px;margin:0}
+.draft .slot{min-height:45px;margin-top:4px;padding:3px}
+.draft .slot img{width:40px}
+.draft .slot>div{min-width:0;font-size:12px}
+.draft aside select{padding:3px}
+}
+@media(max-width:850px){
+.draft .board{grid-template-columns:repeat(2,minmax(0,1fr))}
+.draft aside{min-width:0;grid-template-columns:repeat(5,minmax(0,1fr))}
+.draft aside select{min-width:0}
+.draft .tools>*{font-size:11px;padding:4px}
+.draft .analysis,.draft .analysis small,.draft .notice{font-size:10px}
+.draft .bans div{max-width:30px}
+.draft aside h2{font-size:14px}
+.draft .ranking{gap:4px}
+.podium b{font-size:13px}
+.podium img{width:42px}
+.podium .rank{font-size:17px;left:4px}
+.runner{font-size:11px;padding:6px 3px;gap:3px;grid-template-columns:14px 1fr auto 26px}
+.lane{font-size:10px}
+}

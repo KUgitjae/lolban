@@ -1,7 +1,7 @@
 import { lanes } from './config.ts'
 export type Count = { n: number, w: number }
 export type Stat = Count & { ad: number, ap: number, early: Count, late: Count }
-export type Data = { games: number, patch: string, source: string, base: Record<string, Stat>, pairs: Record<string, Count>, bans: Record<string, number> }
+export type Data = { collectedAt?: number, currentOnly?: boolean, games: number, patch: string, source: string, base: Record<string, Stat>, pairs: Record<string, Count>, bans: Record<string, number> }
 export const fresh = (patch: string, source: string): Data => ({ games: 0, patch, source, base: {}, pairs: {}, bans: {} })
 export type Player = { teamId: number, teamPosition: string, championName: string, win: boolean, physicalDamageDealtToChampions: number, magicDamageDealtToChampions: number }
 export type Game = { gameVersion: string, gameDuration: number, queueId: number, participants: Player[], teams: { bans: { championId: number }[] }[] }
