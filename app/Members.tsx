@@ -1,7 +1,7 @@
 import type { Account as Profile } from '../lib/personal'
 import type { Champ } from '../lib/search'
 import RiotInput from './RiotInput'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 
 export const riotId = /^[^#\r\n]{2,30}#[\p{L}\d]{2,10}$/u
 
@@ -75,36 +75,61 @@ const icon = (version: string, c: Champ) => `https://ddragon.leagueoflegends.com
 type Result = { profile?: Profile, error?: string }
 const cache = new Map<string, {profile: Profile, time: number}>()
 
+function cachedProfile(id:string) {
+  const key = 'lolban-profile:' + id
+  let entry = cache.get(id)
+  try {
+    if (!entry) entry = JSON.parse(sessionStorage.getItem(key) || 'null')
+    if (entry && Date.now() - entry.time >= 300000) sessionStorage.removeItem(key)
+  } catch { /* Browser storage is optional. */ }
+  return entry && Date.now() - entry.time < 300000 ? entry.profile : undefined
+}
+
 // Space out the four Riot calls per member and prioritize the expanded row.
 export function useProfiles(ids: string[], selected: string) {
   const [results, set] = useState(() => new Map<string, Result>(ids.flatMap(id => {
-    const entry = cache.get(id)
-    return entry && Date.now() - entry.time < 300000 ? [[id, {profile: entry.profile}] as const] : []
+    const profile = cachedProfile(id)
+    return profile ? [[id, {profile}] as const] : []
   })))
   useEffect(() => {
     set(prev => {
       const updated = new Map(prev)
       for (const id of ids) {
-        const entry = cache.get(id)
-        if (entry && Date.now() - entry.time < 300000) updated.set(id, {profile:entry.profile})
+        const profile = cachedProfile(id)
+        if (profile) updated.set(id, {profile})
       }
       return updated
     })
   }, [ids])
   const [loading, load] = useState('')
-  const [readyAt, schedule] = useState(() => Date.now() + 1250)
+  const [readyAt, schedule] = useState(0)
+  const retrying = useRef('')
+  const activeIds = useRef(ids)
+  useEffect(() => { activeIds.current = ids }, [ids])
   const next = selected && !results.has(selected) ? selected : ids.find(id => !results.has(id))
-  const current = loading || next
+  const current = loading && ids.includes(loading) ? loading : next
   useEffect(() => {
-    if (!current || !ids.includes(current)) { load(''); return }
+    if (!current) { load(''); return }
     const controller = new AbortController()
     const timer = setTimeout(async () => {
+      const cached = cachedProfile(current)
+      if (cached) {
+        set(prev => new Map(prev).set(current,{profile:cached}))
+        load('')
+        return
+      }
       load(current)
+      const started = Date.now()
       let result: Result
       let disabled = false
       try {
         const res = await fetch('/api/profile', { method:'POST', headers:{'Content-Type':'application/json'},
           body:JSON.stringify({ id: current, details:true }), signal:controller.signal })
+        if (res.status === 429 && retrying.current !== current) {
+          retrying.current = current
+          schedule(Date.now() + 1400)
+          return
+        }
         disabled = res.status === 503
         if (!res.ok) throw new Error(disabled ? '서버에서 Riot 조회가 꺼져 있습니다.' :
           res.status === 429 ? '조회 제한 · 잠시 후 다시 시도하세요.' :
@@ -112,6 +137,7 @@ export function useProfiles(ids: string[], selected: string) {
         const profile: Profile = await res.json()
         if (controller.signal.aborted) return
         cache.set(current, {profile, time:Date.now()})
+        try { sessionStorage.setItem('lolban-profile:' + current, JSON.stringify(cache.get(current))) } catch {}
         result = {profile}
       } catch (e) {
         if (controller.signal.aborted) return
@@ -119,17 +145,19 @@ export function useProfiles(ids: string[], selected: string) {
       }
       set(prev => {
         const updated = new Map(prev).set(current, result)
-        if (disabled) for (const id of ids) if (!updated.has(id)) updated.set(id, result)
+        if (disabled) for (const id of activeIds.current) if (!updated.has(id)) updated.set(id, result)
         return updated
       })
-      schedule(Date.now() + 5000)
+      retrying.current = ''
+      schedule(Math.max(started + 1400, Date.now() + 100))
       load('')
     }, Math.max(0, readyAt - Date.now()))
     return () => { clearTimeout(timer); controller.abort() }
-  }, [current, readyAt, ids])
+  }, [current, readyAt])
 
   function refresh(id: string, delay = 0) {
     cache.delete(id)
+    try { sessionStorage.removeItem('lolban-profile:' + id) } catch {}
     set(prev => { const updated = new Map(prev); updated.delete(id); return updated })
     schedule(Date.now() + delay)
   }

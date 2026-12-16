@@ -12,24 +12,20 @@ export async function POST(req: Request) {
   next = Date.now() + 1200
   try {
     const account = await riot('/riot/account/v1/accounts/by-riot-id/' + id.split('#').map(encodeURIComponent).join('/'))
-    const profile = await riot('/lol/summoner/v4/summoners/by-puuid/' + encodeURIComponent(account.puuid), true)
+    const uuid = encodeURIComponent(account.puuid)
+    const details = body.details === true
+    const [profile, entries, top] = await Promise.all([
+      riot('/lol/summoner/v4/summoners/by-puuid/' + uuid, true),
+      details ? riot('/lol/league/v4/entries/by-puuid/' + uuid, true).catch(() => null) : undefined,
+      details ? riot('/lol/champion-mastery/v4/champion-masteries/by-puuid/' + uuid + '/top?count=5', true).catch(() => null) : undefined
+    ])
     type Mastery = { championId: number, championLevel: number, championPoints: number }
-    let mains: Mastery[] | null | undefined
-    let tier: string | undefined
-    let ranked: string | undefined
-    if (body.details === true) {
-      try {
-        const entries = await riot('/lol/league/v4/entries/by-puuid/' + encodeURIComponent(account.puuid), true)
-        const solo = entries.find((x: { queueType: string }) => x.queueType === 'RANKED_SOLO_5x5')
-        tier = solo?.tier
-        ranked = solo ? `${solo.tier} ${solo.rank} · ${solo.leaguePoints} LP · ${solo.wins}승 ${solo.losses}패` : '배치 전 또는 기록 없음'
-      } catch { ranked = '조회 불가' }
-      try {
-        const top: Mastery[] = await riot('/lol/champion-mastery/v4/champion-masteries/by-puuid/' + encodeURIComponent(account.puuid) + '/top?count=5', true)
-        mains = top.slice(0, 5).map(({ championId, championLevel, championPoints }) =>
-          ({ championId, championLevel, championPoints }))
-      } catch { mains = null }
-    }
+    const mains = Array.isArray(top) ? top.slice(0,5).map(({championId,championLevel,championPoints}:Mastery) =>
+      ({championId,championLevel,championPoints})) : details ? null : undefined
+    const solo = Array.isArray(entries) && entries.find(x => x.queueType === 'RANKED_SOLO_5x5')
+    const tier = solo?.tier
+    const ranked = !details ? undefined : !Array.isArray(entries) ? '조회 불가' :
+      solo ? `${tier} ${solo.rank} · ${solo.leaguePoints} LP · ${solo.wins}승 ${solo.losses}패` : '배치 전 또는 기록 없음'
     return Response.json({
       ranked, mains, tier,
       id: account.gameName + '#' + account.tagLine,

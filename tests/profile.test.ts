@@ -28,6 +28,10 @@ test('상세 조회는 입력한 태그로 계정을 찾고 숙련도 필드만 
   const calls: string[] = []
   t.mock.method(globalThis,'fetch',async (url:string) => {
     calls.push(url)
+    if (url.includes('summoner/v4')) {
+      await Promise.resolve()
+      assert.equal(calls.length,4,'랭크와 숙련도 요청은 소환사 응답 전에 시작')
+    }
     return Response.json(url.includes('by-riot-id') ? {gameName:'Jensen',tagLine:'NVD',puuid:'hidden'} :
       url.includes('champion-mastery') ? [{championId:22,championLevel:12,championPoints:202000,puuid:'hidden'}] :
       url.includes('league/v4') ? [] : {profileIconId:12,summonerLevel:87})

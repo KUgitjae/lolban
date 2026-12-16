@@ -80,3 +80,13 @@ export function signature(player: Profile | undefined, key: string) {
   return { name:player.name, tier:player.tier, power,
     evidence:player.evidence?.[key] || (level >= 4 ? '숙련 ' + level + '/5' : '최근 반복 픽') }
 }
+
+// Estimate preference independently of the draft's strategic recommendations.
+export function likelyPicks(player:Profile | undefined, role:number, used:string[]) {
+  if (!player) return []
+  return Object.keys(player.evidence || {}).filter(k=>k.endsWith(':'+role)).map(k=>{
+    const id = k.split(':')[0]
+    const score = (player.mastery?.[k] || 0)*6 + (player.recent?.[k] || 0)
+    return {id,score,evidence:player.evidence?.[k]}
+  }).filter(x=>!used.includes(x.id)).sort((a,b)=>b.score-a.score).slice(0,3)
+}

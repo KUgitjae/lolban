@@ -269,3 +269,6 @@ main.draft{width:96%;max-width:1700px}
 .lane-profile[draggable=true]::after{content:'⌄';position:absolute;right:4px;top:50%;transform:translateY(-60%);color:var(--team);pointer-events:none}
 .lane-profile select option{color:#edf4ff}
 .lane-profile select option:disabled{color:#8191a5}
+.forecast{display:flex;flex-wrap:wrap;align-items:center;gap:3px 6px;font-size:11px;margin-top:4px}
+.forecast b{color:#edca80;margin-right:3px}
+.lane-board .pick-label{margin-top:4px;color:var(--team)}

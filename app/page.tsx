@@ -35,8 +35,19 @@ export default function Page() {
   const seq = order(d), turn = seq[d.history.length], mine = turn?.toUpperCase() === d.side, ban = turn === turn?.toLowerCase()
   const name = (id: string) => list.find(c => c.id === id)?.name || id
   const champ = (id?: string) => list.find(c => c.id === id)
-  function update(draft: Draft) { save({ ...state, draft }); target(-1) }
-  function undo() { update(move(d, '')) }
+  const [future, setFuture] = useState<Draft['history']>([])
+  function update(draft: Draft, remaining: Draft['history'] = []) {
+    save({ ...state, draft })
+    setFuture(remaining)
+    target(-1)
+  }
+  function undo() {
+    const last = d.history.at(-1)
+    if (last) update(move(d, ''), [last,...future])
+  }
+  function redo() {
+    if (future.length) update({...d,history:[...d.history,future[0]]},future.slice(1))
+  }
   useEffect(() => {
     try {
       const prev = JSON.parse(localStorage.getItem(key) ?? localStorage.getItem('lolban-v1') ?? 'null')
@@ -79,10 +90,15 @@ export default function Page() {
   useEffect(() => { if (ready) try { localStorage.setItem(key, JSON.stringify(state)) } catch { warn('브라우저 저장 실패') } }, [state, ready])
   useEffect(() => {
     function handler(e: KeyboardEvent) {
-      if (!tab && e.ctrlKey && e.key.toLowerCase() === 'z' && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); save(s => ({ ...s, draft: move(s.draft, '') })) }
+      if (tab || !(e.ctrlKey || e.metaKey) || e.target instanceof HTMLInputElement) return
+      const key = e.key.toLowerCase()
+      if (key !== 'z' && key !== 'y') return
+      e.preventDefault()
+      if (key === 'y' || e.shiftKey) redo()
+      else undo()
     }
     window.addEventListener('keydown', handler); return () => window.removeEventListener('keydown', handler)
-  }, [tab])
+  }, [tab,state,future])
   const used = d.history.map(x => x.id)
   const other = d.side === 'B' ? 'R' : 'B'
   const sides = [d.side, other]
@@ -147,7 +163,7 @@ export default function Page() {
       <TeamReport own={side === d.side} ids={side === 'B' ? slots.slice(0,5) : slots.slice(5)}
         info={personal} data={data} opposite={lineup(side === other ? d.side : other)} version={v} picks={lineup(side)} used={used} name={name} />
       </aside>
-      <LaneBoard members={members} slots={slots} setPlayer={(role,id) => {
+      <LaneBoard used={used} members={members} slots={slots} setPlayer={(role,id) => {
         const index = (side === 'B' ? 0 : 5) + role
         const next = [...slots]
         const previous = id ? slots.indexOf(id) : -1
@@ -207,7 +223,7 @@ export default function Page() {
         <select aria-label="순서" value={d.mode} onChange={e => configure({ mode: +e.target.value, custom: sequence(0, d.n, '') })}>{presets.map((x, i) => <option key={i} value={i}>{x}</option>)}</select>
         <button onClick={() => configure({ n: 8 - d.n, custom: sequence(0, 8 - d.n, '') })}>{d.n}밴</button>
         <small className="blue-first">블루 선시작</small>
-        <button disabled={!used.length} onClick={undo}>↶ 되돌리기</button><button onClick={() => configure({})}>초기화</button>
+        <button disabled={!used.length} onClick={undo}>↶ 되돌리기</button><button disabled={!future.length} onClick={redo}>↷ 다시 실행</button><button onClick={() => configure({})}>초기화</button>
       </div>
       {d.mode === 2 && <div>소문자 밴 · 대문자 픽 · b 블루 / r 레드 (블루 시작 기준) <input aria-label="순서 입력" value={custom} onChange={e => write(e.target.value)} /><button onClick={() => configure({ custom })}>적용</button></div>}
       <section className="turn"><h1 aria-live="polite">{turn ? (mine ? '우리 팀' : '상대 팀') + (ban ? ' 밴' : ' 픽') + '  ' + (used.length + 1) + ' / ' + seq.length : '드래프트 완료'}</h1>

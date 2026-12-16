@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { fresh } from '../lib/stats.ts'
-import { profileFor, pressure } from '../lib/personal.ts'
+import { profileFor, pressure, likelyPicks } from '../lib/personal.ts'
 import { recommend } from '../lib/engine.ts'
 import { POST } from '../app/api/form/route.ts'
 
@@ -81,4 +81,11 @@ test('같은 라인의 반복 플레이만 유형 추천에 반영한다',()=>{
   const picks = recommend(list,data,{},[],[],[],[undefined,undefined,undefined,adc],[],false,3)
   assert.equal(picks[0].id,'Ashe')
   assert.equal(picks.find(x=>x.id==='Sivir')?.fit?.label,'원거리 딜러')
+})
+
+test('예상 픽은 선수의 동일 라인 기록만 사용하고 이미 밴픽된 챔피언을 제외',()=>{
+  assert.deepEqual(likelyPicks(player,3,[]).map(x=>x.id),['Jinx'])
+  assert.deepEqual(likelyPicks(player,3,['Jinx']),[])
+  assert.deepEqual(likelyPicks(player,2,[]),[])
+  assert.deepEqual(likelyPicks(undefined,3,[]),[])
 })
