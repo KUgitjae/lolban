@@ -222,12 +222,12 @@ main.draft{width:96%;max-width:1700px}
 .lane-board h3 span,.lane-title b,.lane-filled small,.lane-toggle{color:var(--team)}
 .lane-board small,.lane-title span{display:block;font-size:11px;color:#acbfd6;overflow-wrap:anywhere}
 .lane-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:5px 0}
-.lane-options button{position:relative;min-width:0;background:#192b40;padding:3px 0;border:1px solid transparent;border-radius:5px}
+.lane-options :is(button,li){position:relative;min-width:0;background:#192b40;padding:3px 0;border:1px solid transparent;border-radius:5px}
 .lane-options button:disabled{opacity:1;filter:none;cursor:default}
 .lane-options button:enabled:hover,.lane-options button:focus-visible{border-color:var(--team)}
 .lane-options img,.lane-filled img{width:34px;height:34px;border-radius:5px;display:block;margin:auto}
 .lane-options i{position:absolute;left:1px;top:1px;background:#071321;color:white;font:bold 11px/16px sans-serif;width:16px;border-radius:4px}
-.lane-options button:first-child i{background:#f4d28a;color:#172030}
+.lane-options :is(button,li):first-child i{background:#f4d28a;color:#172030}
 .lane-options span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;color:#edf4ff}
 .lane-filled{margin:6px 0;font-size:12px}
 .lane-filled img{margin:0}
@@ -282,3 +282,6 @@ main.draft{width:96%;max-width:1700px}
 .draft .next-game{background:#f3d397;color:#142130;font-weight:700;border-radius:6px;padding:10px 16px}
 .report-mains em{display:block;font-style:normal;color:#b3c5dd;font-size:10px;white-space:normal;overflow-wrap:anywhere}
 .forecast sup{font-size:8px;color:#93aaca;margin-left:2px}
+
+.forecast-cards{list-style:none;padding:0;text-align:center}
+.forecast-cards img{width:min(40px,100%);height:auto;aspect-ratio:1}

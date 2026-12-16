@@ -94,7 +94,19 @@ export default function LaneBoard({own,side,picks,raw,enemy,options,list,version
             </div>
           </div>
           {games.length>0 && <small>최근 {wins}승 {games.length-wins}패{player?.style && ' · '+player.style.label+' 선호'}</small>}
-          {forecast.length > 0 && <div className="forecast">
+          {!own && forecast.length > 0 && <>
+            <small className="pick-label">{forecast.some(x=>x.personal) ? '예상 픽' : 'KR 다빈도 픽'}</small>
+            <ol className="lane-options forecast-cards" aria-label={role+' 상대 예상 픽'}>
+              {forecast.map((x,i)=>{
+                const c = champ(x.id)
+                return <li key={x.id} title={(c?.name || x.id)+' · '+x.evidence}>
+                  <Portrait c={c} v={version}/><i>{i+1}</i>
+                  <span>{x.personal && '★'}{c?.name || x.id}</span>
+                </li>
+              })}
+            </ol>
+          </>}
+          {own && forecast.length > 0 && <div className="forecast">
             <small>{forecast.some(x=>x.personal) ? '예상 픽' : 'KR 다빈도 픽'}</small>
             {forecast.map((x,i)=><span key={x.id} title={x.evidence}>
               <b>{i+1}</b>{champ(x.id)?.name || x.id}{!x.personal && <sup>KR</sup>}
