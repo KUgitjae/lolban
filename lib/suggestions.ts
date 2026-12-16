@@ -1,15 +1,16 @@
 import { initials } from './search.ts'
 
 export const fold = (s: string) => s.normalize().toLowerCase().replace(/\s/g, '')
-export type Candidate = { id: string, icon?: number, level?: number, source: string }
+export type Candidate = { id: string, icon?: number, level?: number, rank?: string, source: string }
 
-export function suggestions(query: string, members: string[], recent: string[], games: string[], remote?: Candidate) {
+export function suggestions(query: string, members: string[], recent: string[], games: string[], remote?: Candidate, results: Candidate[] = []) {
   const key = fold(query)
   const found = new Map<string, Candidate>()
   function add(id: string, source: string) {
     if (!found.has(fold(id))) found.set(fold(id), {id, source})
   }
   if (remote) found.set(fold(remote.id), remote)
+  for (const item of results) if (!found.has(fold(item.id))) found.set(fold(item.id), item)
   members.forEach(id => add(id, '저장된 멤버'))
   recent.forEach(id => add(id, '최근 조회'))
   if (key) games.forEach(id => add(id, '최근 분석 경기'))

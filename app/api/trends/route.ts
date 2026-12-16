@@ -1,8 +1,11 @@
+import { profileCandidate, searchPlayers } from '../../../lib/playerSearch.ts'
+import { suggestions, type Candidate } from '../../../lib/suggestions.ts'
 import {riot} from '../../../scripts/riot.ts'
 import {aggregate,fresh,type Data} from '../../../lib/stats.ts'
 export const maxDuration=60
 let cache: {time:number,data?:Data,status:string}|undefined
 let pending: Promise<NonNullable<typeof cache>>|undefined
+let directory = new Map<string, Candidate>()
 async function sample(){
  const time=Date.now()
  try{
@@ -19,12 +22,18 @@ async function sample(){
  const roster=await (await fetch(cdn+'cdn/'+version+'/data/ko_KR/champion.json',{signal:AbortSignal.timeout(5000)})).json()
  const names=Object.fromEntries(Object.values(roster.data as Record<string,{key:string,id:string}>).map(c=>[c.key,c.id]))
  const data=fresh(version.split('.').slice(0,2).join('.'),'KR 챌린저 유저 최근 경기')
+ const profiles = new Map<string, Candidate>()
  for(const id of ids){
  if(Date.now()-time>35000)break
  await new Promise(resolve=>setTimeout(resolve,300))
  const {info}=await riot('/lol/match/v5/matches/'+id)
  aggregate(data,info,names)
+ for (const p of info.participants) {
+   const candidate = profileCandidate(p.riotIdGameName, p.riotIdTagline, p.profileIcon, p.summonerLevel, 'KR 랭크')
+   if (candidate) profiles.set(candidate.id, candidate)
  }
+ }
+ directory = profiles
  return {time,status:data.games?'Riot 연결됨':'Riot 연결됨 · 현 패치 표본 없음',data}
  }catch(e){
  const code=String(e).match(/HTTP (\d+)/)?.[1]
@@ -38,4 +47,15 @@ export async function GET(){
  cache=await pending
  }
  return Response.json(cache,{headers:{'Cache-Control':'no-store'}})
+}
+export async function POST(req: Request) {
+  const name = (await req.json().catch(() => null))?.name
+  if (typeof name !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N} ]{1,29}$/u.test(name) || name.trim().length < 2)
+    return Response.json({}, { status: 400 })
+  let external: Candidate[] = []
+  let unavailable = false
+  try { external = await searchPlayers(name) } catch { unavailable = true }
+  const sample = cache && Date.now() - cache.time < 3600000 ? [...directory.values()] : []
+  const candidates = suggestions(name, [], [], [], undefined, [...external, ...sample])
+  return Response.json({ candidates, unavailable }, { headers: { 'Cache-Control': 'no-store' } })
 }

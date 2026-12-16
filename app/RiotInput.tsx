@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from 'react'
 
-import { suggestions, type Candidate } from '../lib/suggestions'
+import { fold, suggestions, type Candidate } from '../lib/suggestions'
 type Props = {
   value: string, change: (id: string) => void, label: string, ids: string[],
   version: string, disabled?: boolean
@@ -10,6 +10,7 @@ export default function RiotInput({ value, change, label, ids, version, disabled
   const [open, show] = useState(false)
   const [active, select] = useState(-1)
   const [recent, remember] = useState<string[]>([])
+  const [results, setResults] = useState<Candidate[]>([])
   const [remote, update] = useState<Candidate>()
   const [message, report] = useState('')
   const [composing, compose] = useState(false)
@@ -29,38 +30,46 @@ export default function RiotInput({ value, change, label, ids, version, disabled
   useEffect(() => {
     report('')
     update(undefined)
-    if (!open || composing || !/^[\p{L}\p{N}][\p{L}\p{N} ]{1,29}#[\p{L}\p{N}]{2,10}$/u.test(query)) return
+    setResults([])
+    if (!open || composing) return
+    const name = query.split('#')[0].trim()
+    const exact = /^[\p{L}\p{N}][\p{L}\p{N} ]{1,29}#[\p{L}\p{N}]{2,10}$/u.test(query)
+    if (!exact && !/^[\p{L}\p{N}][\p{L}\p{N} ]{1,29}$/u.test(name)) return
+    report(exact ? 'Riot 조회 중…' : '소환사 검색 중…')
     const controller = new AbortController()
     const timer = setTimeout(async () => {
-      report('Riot 조회 중…')
       try {
-        const res = await fetch('/api/profile', { method: 'POST', signal: controller.signal,
-          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: query }) })
+        const res = await fetch(exact ? '/api/profile' : '/api/trends', { method: 'POST', signal: controller.signal,
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(exact ? { id: query } : { name }) })
         const data = await res.json()
         if (controller.signal.aborted) return
-        if (res.ok) {
+        if (!exact) {
+          select(-1)
+          setResults(data.candidates || [])
+          report(!res.ok || data.unavailable ? '외부 검색 연결 실패 · KR 표본과 저장 기록만 표시합니다' : '')
+        } else if (res.ok) {
           select(-1); update({ ...data, source: 'KR' })
           report('')
         } else report(res.status === 404 ? '해당 태그의 KR 계정 없음 · 다른 태그를 확인하세요' :
           res.status === 429 ? '조회 제한 · 잠시 후 다시 입력하세요' : '실시간 조회 불가 · 브라우저 기록에서 검색')
       } catch { if (!controller.signal.aborted) report('실시간 조회 실패') }
-    }, 550)
+    }, exact ? 550 : 300)
     return () => { clearTimeout(timer); controller.abort() }
   }, [query, value, open, composing])
 
-  const rows = suggestions(query, ids, recent, games, remote)
+  const rows = suggestions(query, ids, recent, games, remote, results)
   const visible = open && !!(query || rows.length)
   function close() { show(false); select(-1) }
   function pick(id: string) { change(id); close() }
 
   return <div className="riot-box">
     <input name="id" required autoComplete="off" disabled={disabled} value={value}
-      aria-label={label} placeholder={label + ' · 이름#태그'} role="combobox" aria-autocomplete="list"
+      aria-label={label} placeholder={label + ' · 이름으로 검색'} role="combobox" aria-autocomplete="list"
       aria-expanded={visible} aria-controls={visible ? list : undefined}
       aria-activedescendant={visible && rows[active] ? list + active : undefined}
       onFocus={() => show(true)} onBlur={close} onClick={() => show(true)}
       onCompositionStart={() => compose(true)} onCompositionEnd={() => compose(false)}
-      onChange={e => { change(e.target.value); show(true); select(-1); update(undefined) }}
+      onChange={e => { change(e.target.value); show(true); select(-1); update(undefined); setResults([]) }}
       onKeyDown={e => {
         if (e.nativeEvent.isComposing) return
         if (e.key === 'Escape') close()
@@ -69,27 +78,39 @@ export default function RiotInput({ value, change, label, ids, version, disabled
           show(true)
           select(e.key === 'ArrowDown' ? (active + 1) % rows.length : active <= 0 ? rows.length - 1 : active - 1)
         }
+        if (visible && e.key === 'Enter' && !query.includes('#') && active < 0) {
+          e.preventDefault()
+          if (rows.length) select(0)
+          return
+        }
         if (visible && e.key === 'Enter' && rows[active]) {
           e.preventDefault()
           pick(rows[active].id)
         }
       }} />
     {visible && <div className="riot-menu">
-      <small>이름·초성으로 후보 검색 · 실시간 조회는 이름#태그 입력</small>
+      <small>소환사 프로필 <span>두 글자부터 OP.GG 검색</span></small>
       <div id={list} role="listbox" aria-label="Riot ID 후보">
         {rows.map((item, i) => {
           const [name, tag] = item.id.split('#')
-          const match = name.toLowerCase().indexOf(query.toLowerCase().split('#')[0])
-          const end = match + query.split('#')[0].length
+          const token = fold(query.split('#')[0])
+          const start = fold(name).indexOf(token)
+          const positions = Array.from(name.matchAll(/\S/gu), m => m.index)
+          const match = positions[start]
+          const end = positions[start + token.length - 1] + 1
           return <button key={item.id} id={list + i} type="button" tabIndex={-1} role="option" aria-selected={active === i}
             onMouseDown={e => e.preventDefault()} onClick={() => pick(item.id)}>
             {version && item.icon != null ? <img alt="" src={`https://ddragon.leagueoflegends.com/cdn/${version}/img/profileicon/${item.icon}.png`} /> : <i>{name[0]}</i>}
-            <span>{match < 0 ? name : <>{name.slice(0,match)}<mark>{name.slice(match,end)}</mark>{name.slice(end)}</>}
-              <em> #{tag}</em><small>{item.level != null ? '레벨 ' + item.level : item.source}</small></span>
+            <span>{match == null || !token ? name : <>{name.slice(0,match)}<mark>{name.slice(match,end)}</mark>{name.slice(end)}</>}
+              <em> #{tag}</em><small>{item.rank || (item.level != null ? '레벨 ' + item.level : item.source)}</small></span>
           </button>
         })}
       </div>
-      {(message || !rows.length) && <small role="status">{message || '저장된 후보 없음 · 이름#태그로 직접 입력'}</small>}
+      {(message || !rows.length) && <small role="status">{message || (query.length < 2 ? '이름을 두 글자 이상 입력하세요' : '일치하는 후보 없음 · 이름#태그로 직접 입력')}</small>}
+      {query.length >= 2 && <a className="search-more" href={'https://op.gg/ko/search?region=kr&q=' + encodeURIComponent(query)}
+        target="_blank" rel="noopener noreferrer" onMouseDown={e => e.preventDefault()}>
+        <i aria-hidden="true">⌕</i><span>{query}<small>OP.GG에서 소환사 검색 ↗</small></span>
+      </a>}
     </div>}
   </div>
 }
