@@ -23,6 +23,11 @@ const primary: Record<string, number> = {
   Vayne: 3, Tristana: 3, Smolder: 3, Corki: 3, Yasuo: 2, Yone: 2, Zed: 2, Talon: 2,
   Qiyana: 2, Naafiri: 2, Vladimir: 2, Warwick: 1, Zac: 1, Seraphine: 4, Lux: 4
 }
+export function openRoles(lineup: Pick[]) {
+  if (lineup.length >= roles.length) return []
+  return roles.map((_,r)=>r).filter(r=>!lineup.some(p=>p.role===r))
+}
+
 export function infer(picks: Pick[], data: Data) {
   // Reserve manual assignments, then compare complete lineups so flex picks can move.
   const taken = new Set(picks.filter(p => p.role >= 0).map(p => p.role))

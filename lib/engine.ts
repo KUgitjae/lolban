@@ -1,5 +1,5 @@
 import { signature, pressure, type Profile } from './personal.ts'
-import { infer, suits, tactical } from './tactics.ts'
+import { infer, suits, tactical, openRoles } from './tactics.ts'
 import { roles, weights, banWeights } from './config.ts'
 import type { Champ } from './search.ts'
 import type { Count, Data, Stat } from './stats.ts'
@@ -21,8 +21,9 @@ export function rankCandidates(list: Champ[], data: Data, pro: Pro, used: string
   ally=infer(ally,data)
   enemy=infer(enemy,data)
   const names = new Map(list.map(c => [c.id, c.name]))
-  const available = list.filter(c => !used.includes(c.id))
-  const free = roles.map((_, i) => i).filter(i => !(ban ? enemy : ally).some(p => p.role === i))
+  const unavailable = new Set([...used,...ally.map(p=>p.id),...enemy.map(p=>p.id)])
+  const available = list.filter(c => !unavailable.has(c.id))
+  const free = openRoles(ban ? enemy : ally)
   const chars = new Map(list.map(c => [c.id, c]))
   const openAllies = ours.map((p,r) => ally.some(x => x.role === r) ? undefined : p)
   const targets = openAllies.flatMap((p, r) => Object.entries(p?.pools || {}).filter(([k, v]) => k.endsWith(':' + r) && v >= 4).map(([k]) => k))
@@ -59,6 +60,13 @@ export function rankCandidates(list: Champ[], data: Data, pro: Pro, used: string
     const recent=live?.base?.[k]?.n||0
     const bans=live?.bans?.[id]||0
     if (!level && !form && !proN && !recent && !suits(id,r) && (!s || s.n < 30)) continue
+    // A stray off-role game must not bring a closed lane back into the pool.
+    if (free.length < roles.length && !form && proN < 3) {
+      const peak = Math.max(...roles.map((_,i)=>base[key(id,i)]?.n || 0))
+      const share = (s?.n || 0) / (peak || 1)
+      if (peak >= 100 && share < .05 && !level) continue
+      if (!suits(id,r) && (s?.n || 0) < 30 && !level && recent < 3) continue
+    }
     const reasons = [(ban ? '상대' : '우리') + ' 남은 라인 · ' + roles[r]]
     const wr = smooth(s, .5, 200)
     if (player && (level || form)) {
@@ -134,6 +142,11 @@ export function rankCandidates(list: Champ[], data: Data, pro: Pro, used: string
       const rankEffect = ban ? gap : -gap
       score += form + rankEffect + (ban ? 0 : Math.max(0,form)*.6)
       if (gap) reasons.push(player?.tier + ' vs ' + opponent?.tier + ' · ' + (ban ? '상대 주력 위협' : '안정적인 숙련 픽') + ' ' + (rankEffect > 0 ? '+' : '') + rankEffect)
+    }
+    if (fixed && counter > 0) {
+      const bonus = Math.min(8, counter * 160)
+      score += bonus
+      reasons.push((ban ? '우리 선픽 보호' : '상대 선픽 대응') + ' · ' + (names.get(fixed.id) || fixed.id) + ' +' + bonus.toFixed(1))
     }
     const style = !ban && player?.style
     const fit = style && c.tags[0] === style.tag ? style : undefined

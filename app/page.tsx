@@ -7,7 +7,7 @@ import TeamReport from './TeamReport'
 import { openTargets, laneOptions } from '../lib/counter'
 import DraftRead from './DraftRead'
 import Home from './Home'
-import { coverage, suits, infer } from '../lib/tactics'
+import { coverage, suits, infer, openRoles } from '../lib/tactics'
 
 import { useEffect, useMemo, useState } from 'react'
 import { roles, presets, sequence } from '../lib/config'
@@ -88,7 +88,7 @@ export default function Page() {
   const sides = [d.side, other]
   const lineups = { B: infer(team(d,'B'), data), R: infer(team(d,'R'), data) }
   const lineup = (side: string) => side === 'B' ? lineups.B : lineups.R
-  const remaining = (side: string) => roles.map((_, i) => i).filter(i => !lineup(side).some(p => p.role === i))
+  const remaining = (side: string) => openRoles(lineup(side))
   const availableRoles = remaining(ban ? other : d.side)
   const selectedRole = availableRoles.includes(focus) ? focus : -1
   const personal = useDraftPlayers(tab === 0, slots, d.side, list, data)
@@ -121,8 +121,9 @@ export default function Page() {
     if (!used.length || confirm('현재 드래프트를 초기화할까요?')) { write(next.custom); update(next) }
   }
   function choose(id: string, role = selectedRole) {
+    if (!ban && role >= 0 && !remaining(turn).includes(role)) return
     const next = move(d, id)
-    if (!ban && role >= 0 && next !== d && !team(d, turn).some(p => p.role === role)) {
+    if (!ban && role >= 0 && next !== d) {
       next.history[next.history.length - 1].role = role
     }
     if (!ban) inspect('')
@@ -233,7 +234,7 @@ export default function Page() {
           <div className="ranking">{rec.map((x, i) => {
             const detail = [x.category, '신뢰 ' + confidence(x.n), ...x.reasons].join(' · ')
             return <button key={x.id} className={(i < 3 ? 'podium' : 'runner') + (x.target ? ' signature' : '')} title={detail}
-              aria-label={`${i+1}위 ${name(x.id)} ${roles[x.r]} ${ban ? '밴' : '픽'} · ${x.short}`} onClick={() => choose(x.id)}>
+              aria-label={`${i+1}위 ${name(x.id)} ${roles[x.r]} ${ban ? '밴' : '픽'} · ${x.short}`} onClick={() => choose(x.id, x.r)}>
               <span className="rank">{i+1}</span>
               {i < 3 && <Portrait c={champ(x.id)} v={v} />}
               <b>{name(x.id)}</b>
