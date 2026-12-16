@@ -15,7 +15,6 @@ export default function RiotInput({ value, change, label, ids, version, disabled
   const [composing, compose] = useState(false)
   const query = value.trim().normalize()
   const [games, setGames] = useState<string[]>([])
-  const target = query.includes('#') ? query : query + '#KR1'
 
   useEffect(() => {
     if (!open) return
@@ -30,13 +29,13 @@ export default function RiotInput({ value, change, label, ids, version, disabled
   useEffect(() => {
     report('')
     update(undefined)
-    if (!open || composing || !/^[\p{L}\p{N}][\p{L}\p{N} ]{1,29}#[\p{L}\p{N}]{2,10}$/u.test(target)) return
+    if (!open || composing || !/^[\p{L}\p{N}][\p{L}\p{N} ]{1,29}#[\p{L}\p{N}]{2,10}$/u.test(query)) return
     const controller = new AbortController()
     const timer = setTimeout(async () => {
       report('Riot 조회 중…')
       try {
         const res = await fetch('/api/profile', { method: 'POST', signal: controller.signal,
-          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: target }) })
+          headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: query }) })
         const data = await res.json()
         if (controller.signal.aborted) return
         if (res.ok) {
@@ -47,7 +46,7 @@ export default function RiotInput({ value, change, label, ids, version, disabled
       } catch { if (!controller.signal.aborted) report('실시간 조회 실패') }
     }, 550)
     return () => { clearTimeout(timer); controller.abort() }
-  }, [target, value, open, composing])
+  }, [query, value, open, composing])
 
   const rows = suggestions(query, ids, recent, games, remote)
   const visible = open && !!(query || rows.length)
@@ -76,7 +75,7 @@ export default function RiotInput({ value, change, label, ids, version, disabled
         }
       }} />
     {visible && <div className="riot-menu">
-      <small>이름·초성 검색 · 실시간 조회 기본 태그 #KR1</small>
+      <small>이름·초성으로 후보 검색 · 실시간 조회는 이름#태그 입력</small>
       <div id={list} role="listbox" aria-label="Riot ID 후보">
         {rows.map((item, i) => {
           const [name, tag] = item.id.split('#')

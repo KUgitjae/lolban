@@ -171,7 +171,7 @@ export default function Page() {
           <button onClick={image}>이미지 저장</button>
           {[true, false].map(win => <button key={String(win)} onClick={() => { save({ ...state, games: [{ date: new Date().toLocaleString('ko'), win, draft: d }, ...games] }); open(3) }}>{win ? '승리' : '패배'} 기록</button>)}</article>}
       </div>{panel('R')}</div></>}
-    {tab === 1 && <><Members assignments={members.map(id => {
+    {tab === 1 && <><Members list={list} assignments={members.map(id => {
       const slot = slots.indexOf(id)
       if (slot < 0) return '현재 밴픽 미배정'
       const side = slot < 5 ? 'B' : 'R'
