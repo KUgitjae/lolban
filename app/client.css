@@ -221,7 +221,6 @@ main.draft{width:96%;max-width:1700px}
 .lane-board h3,.lane-title{justify-content:space-between;font-size:13px;margin:0}
 .lane-board h3 span,.lane-title b,.lane-filled small,.lane-toggle{color:var(--team)}
 .lane-board small,.lane-title span{display:block;font-size:11px;color:#acbfd6;overflow-wrap:anywhere}
-.lane-cell{border-top:1px solid #2e4154;padding:7px 0 4px;margin-top:5px}
 .lane-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;margin:5px 0}
 .lane-options button{position:relative;min-width:0;background:#192b40;padding:3px 0;border:1px solid transparent;border-radius:5px}
 .lane-options button:disabled{opacity:1;filter:none;cursor:default}
@@ -254,9 +253,10 @@ main.draft{width:96%;max-width:1700px}
 .draft [draggable=true]{cursor:grab}
 .draft [draggable=true] img{-webkit-user-drag:none;user-select:none}
 .lane-cell.drop-target{outline:2px dashed var(--team);outline-offset:2px;background:#203750;border-radius:4px}
-.lane-board .lane-cell{background:#142335;border:1px solid #27394d;border-radius:9px;padding:6px}
+.lane-cell{background:#142335;border:1px solid #27394d;border-radius:8px;padding:7px;margin-top:6px}
 .lane-profile{display:flex;align-items:center;gap:7px;margin:4px 0}
 .lane-profile img,.lane-profile>span{flex:none;width:32px;height:32px;border-radius:50%;border:1px solid var(--team);background:#0b1625;color:var(--team);display:grid;place-items:center;font-size:13px}
 .lane-profile>div{min-width:0;font-size:12px}
 .lane-profile b,.lane-profile small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-.lane-board .waiting-pick{border:1px dashed #435369;border-radius:5px;text-align:center;padding:6px;margin-top:5px}
+.lane-profile.vacant{margin:2px 0 0;color:#99aec5}
+.lane-profile.vacant b{font-size:11px;font-weight:400}
