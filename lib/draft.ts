@@ -23,3 +23,17 @@ export function swapColors(draft: Draft, slots: string[]) {
     slots: [...slots.slice(5), ...slots.slice(0, 5)]
   }
 }
+
+// Swap from the displayed lane, even if that lane was inferred.
+export function assignLane(d: Draft, side: string, displayed: Pick[], id: string, role: number): Draft {
+  if (!['B','R'].includes(side) || !Number.isInteger(role) || role < 0 || role > 4) return d
+  const picks = team(d, side)
+  const source = displayed.find(p => p.id === id)
+  if (!source || !picks.some(p => p.id === id)) return d
+  const occupant = displayed.find(p => p.role === role)
+  return { ...d, history: d.history.map(p => {
+    if (p.id === id) return { ...p, role }
+    if (p.id === occupant?.id && picks.includes(p)) return { ...p, role: source.role }
+    return p
+  }) }
+}

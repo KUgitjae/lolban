@@ -251,3 +251,6 @@ main.draft{width:96%;max-width:1700px}
  .lane-toggle{display:block;width:100%;font-size:12px;padding:4px}
  .lane-board h3,.lane-board:not(.expanded) .lane-body{display:none}
 }
+.draft [draggable=true]{cursor:grab}
+.draft [draggable=true] img{-webkit-user-drag:none;user-select:none}
+.lane-cell.drop-target{outline:2px dashed var(--team);outline-offset:2px;background:#203750;border-radius:4px}

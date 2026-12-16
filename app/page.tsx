@@ -2,7 +2,7 @@
 import { seedMembers } from '../lib/members'
 import Members, { riotId } from './Members'
 import { useDraftPlayers } from './useDraftPlayers'
-import LaneBoard from './LaneBoard'
+import LaneBoard, { draggablePick } from './LaneBoard'
 import TeamReport from './TeamReport'
 import { openTargets, laneOptions } from '../lib/counter'
 import DraftRead from './DraftRead'
@@ -11,7 +11,7 @@ import { coverage, suits, infer } from '../lib/tactics'
 
 import { useEffect, useMemo, useState } from 'react'
 import { roles, presets, sequence } from '../lib/config'
-import { initial, move, order, team, valid, swapColors, type Draft } from '../lib/draft'
+import { initial, move, order, team, valid, swapColors, assignLane, type Draft } from '../lib/draft'
 import { rankCandidates, recommend, currentMeta, confidence, smooth, type Pro } from '../lib/engine'
 import type { Data } from '../lib/stats'
 import Grid, { Portrait } from './Grid'
@@ -142,7 +142,7 @@ export default function Page() {
       {roles.map((_, i) => {
         const p = picks[i]
         const canRespond = side === other && turn && p && targets.some(x => x.id === p.id)
-        return <div key={i} className={'slot ' + (turn === side && i === picks.length ? 'active' : '')}>
+        return <div key={i} {...(p ? draggablePick(side,p.id) : {})} className={'slot ' + (turn === side && i === picks.length ? 'active' : '')}>
           {canRespond ? <button className="inspect" aria-pressed={p.id === watched?.id}
             aria-label={name(p.id) + ' 대응 보기'} onClick={() => inspect(p.id)}>
             <Portrait c={champ(p.id)} v={v} /><span>대응</span>
@@ -153,7 +153,7 @@ export default function Page() {
         info={personal} data={data} opposite={lineup(side === other ? d.side : other)} version={v} picks={lineup(side)} used={used} name={name} />
       </aside>
       <LaneBoard own={side === d.side} side={side} raw={picks} picks={lineup(side)} enemy={lineup(side===other?d.side:other)}
-        options={boards[side]} list={list} version={v} canPick={turn === side} choose={choose}/>
+        assign={(id,r) => update(assignLane(d,side,lineup(side),id,r))} options={boards[side]} list={list} version={v} canPick={turn === side} choose={choose}/>
     </div>
   }
   function teamRate(side: string) {

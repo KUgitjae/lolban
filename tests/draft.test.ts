@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { initial, order, move, valid, team, swapColors } from '../lib/draft.ts'
+import { initial, order, move, valid, team, assignLane, swapColors } from '../lib/draft.ts'
 test('드래프트 전 과정 및 복원', () => {
   for (const mode of [0, 1]) for (const n of [3, 5]) {
     let d = { ...initial, mode, n }
@@ -34,4 +34,16 @@ test('진영 전환 시 멤버 배정 유지, 블루 선시작 고정 및 원상
 
 test('커스텀도 블루 선시작만 허용', () => {
   assert.equal(order({...initial,mode:2,custom:'rrrrrbbbbbRRRRRBBBBB'}),'')
+})
+
+test('라인 이동은 추정 라인 기준으로 교환하고 픽 순서와 상대 배정을 유지', () => {
+  const d = 'a b c d e f Garen Ahri Lux'.split(' ').reduce(move,initial)
+  const shown = [{id:'Ahri',role:2},{id:'Lux',role:4}]
+  const swapped = assignLane(d,'R',shown,'Lux',2)
+  assert.deepEqual(team(swapped,'R').map(p=>p.role),[4,2])
+  assert.deepEqual(swapped.history.map(p=>p.id),d.history.map(p=>p.id))
+  assert.deepEqual(team(swapped,'B'),team(d,'B'))
+  assert.equal(assignLane(d,'R',shown,'Garen',1),d)
+  const moved = assignLane(swapped,'R',team(swapped,'R'),'Ahri',0)
+  assert.deepEqual(team(moved,'R').map(p=>p.role),[0,2])
 })

@@ -5,12 +5,25 @@ import type { laneOptions } from '../lib/counter'
 import type { Champ } from '../lib/search'
 import { Portrait } from './Grid'
 
+const dragType = (side:string) => 'application/x-lolban-' + side.toLowerCase()
+export function draggablePick(side:string, id:string) {
+  return {
+    draggable: true,
+    title: '같은 팀 라인에 드래그하여 이동 또는 교환',
+    onDragStart(e: React.DragEvent) {
+      e.dataTransfer.effectAllowed = 'move'
+      e.dataTransfer.setData(dragType(side), id)
+    }
+  }
+}
+
 type Props = {
+  assign: (id:string,role:number) => void
   own: boolean, side: string, picks: Pick[], raw: Pick[], enemy: Pick[],
   options: ReturnType<typeof laneOptions>, list: Champ[], version: string,
   canPick: boolean, choose: (id:string,role:number) => void
 }
-export default function LaneBoard({own,side,picks,raw,enemy,options,list,version,canPick,choose}:Props) {
+export default function LaneBoard({own,side,picks,raw,enemy,options,list,version,canPick,choose,assign}:Props) {
   const [expanded, toggle] = useState(false)
   const team = own ? '우리' : '상대'
   const champ = (id:string) => list.find(c => c.id === id)
@@ -23,16 +36,32 @@ export default function LaneBoard({own,side,picks,raw,enemy,options,list,version
     <div className="lane-body">
       <small>맞라인 상성·스킬 대응 우선</small>
       <small>{canPick ? '후보 선택 시 해당 라인 확정' : '픽 차례에 선택 가능'}</small>
-      {!!unplaced.length && <small>라인 지정 필요 · {unplaced.map(p => champ(p.id)?.name || p.id).join(', ')}</small>}
+      {!!picks.length && <small>픽을 드래그해 라인 이동 · 교환</small>}
+      {unplaced.map(p => <div key={p.id} className="lane-filled" {...draggablePick(side,p.id)}>
+        <Portrait c={champ(p.id)} v={version}/>{champ(p.id)?.name || p.id}<small>미확정</small>
+      </div>)}
       {roles.map((role,r) => {
         const pick = picks.find(p => p.role === r)
         const rival = enemy.find(p => p.role === r)
         const choices = options[r]
-        return <div className="lane-cell" key={role}>
+        return <div className="lane-cell" key={role}
+          onDragOver={e => {
+            if (!e.dataTransfer.types.includes(dragType(side))) return
+            e.preventDefault()
+            e.dataTransfer.dropEffect = 'move'
+            e.currentTarget.classList.add('drop-target')
+          }}
+          onDragLeave={e => e.currentTarget.classList.remove('drop-target')}
+          onDrop={e => {
+            e.preventDefault()
+            e.currentTarget.classList.remove('drop-target')
+            const id = e.dataTransfer.getData(dragType(side))
+            if (id) assign(id,r)
+          }}>
           <div className="lane-title"><b>{role}</b>
             <span>{rival ? 'vs '+(champ(rival.id)?.name || rival.id) : '맞라인 미정'}</span>
           </div>
-          {pick ? <div className="lane-filled">
+          {pick ? <div className="lane-filled" {...draggablePick(side,pick.id)}>
             <Portrait c={champ(pick.id)} v={version} />
             <b>{champ(pick.id)?.name || pick.id}</b>
             <small>{raw.some(p=>p.role===r) ? '확정' : '추정'}</small>
