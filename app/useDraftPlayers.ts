@@ -14,7 +14,8 @@ export function useDraftPlayers(enabled: boolean, slots: string[], side: string,
   const loaded = ids.filter(id => results.get(id)?.profile)
   const failed = ids.filter(id => results.get(id)?.error || forms.get(id) === null)
   // Fetch the lighter profile for every assigned player before loading match histories.
-  const next = ids.every(id => results.has(id)) ? loaded.find(id => !forms.has(id)) : undefined
+  const own = side === 'B' ? slots.slice(0,5) : slots.slice(5)
+  const next = enabled ? [...own,...loaded].find(id => id && results.get(id)?.profile && !forms.has(id)) : undefined
   useEffect(() => {
     if (!next) return
     const controller = new AbortController()

@@ -37,16 +37,18 @@ export function openTargets(enemy: Pick[], ours: Pick[]) {
 
 export function replies(ranked: ReturnType<typeof recommend>, enemy: Champ | undefined, list: Champ[]) {
   const roster = new Map(list.map(c => [c.id,c]))
+  const tailored = ranked.some(x=>x.personal || x.fit)
   return ranked.map(row => {
     const champ = roster.get(row.id)!
     const tactic = enemy ? responsePlan(champ, enemy) : ''
     const direct = row.duel
     const advantage = direct && direct.lift > 0 && direct.rate > .5
     const reason = direct ? '보정 ' + (direct.rate * 100).toFixed(1) + '% · ' + direct.n + '전'
-      : tactic || (row.personal ? '배정 멤버 숙련 픽' : row.short)
+      : tactic || (row.personal ? row.short : row.fit ? row.fit.label + ' 선호' : row.short)
     const priority = advantage ? 3 : direct && direct.lift < 0 ? 0 : tactic ? 2 : 1
-    return { ...row, reason, tactic, priority, champ }
-  }).sort((a,b) => b.priority - a.priority || (b.duel?.lift || 0) - (a.duel?.lift || 0) || b.score - a.score).slice(0,3)
+    const laneScore = row.score + [ -9, 0, 5, 10 ][priority] + (row.personal ? 4 : 0)
+    return { ...row, reason, tactic, priority, champ, laneScore }
+  }).sort((a,b) => (tailored ? b.laneScore-a.laneScore : 0) || b.priority - a.priority || (b.duel?.lift || 0) - (a.duel?.lift || 0) || b.score - a.score).slice(0,3)
 }
 
 

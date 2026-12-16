@@ -69,3 +69,16 @@ test('티어 단독은 저격 근거가 아니며 선점은 상대 라인이 열
   const later = recommend(champs,data,{},['Jinx'],[],[{id:'Jinx',role:3}],[],them,false,3)
   assert.ok(later.every(x=>!x.target))
 })
+
+test('같은 라인의 반복 플레이만 유형 추천에 반영한다',()=>{
+  const list = champs.map(c=>({...c,tags:['Marksman']}))
+  const map = new Map(list.map(c=>[Number(c.key),c]))
+  const game = {championId:1,role:3,win:true}
+  const one = profileFor('원딜',3,undefined,[game,{...game,role:4}],map,data)
+  assert.equal(one?.style,undefined)
+  const adc = profileFor('원딜',3,undefined,[game,game],map,data)
+  assert.equal(adc?.favorite?.count,2)
+  const picks = recommend(list,data,{},[],[],[],[undefined,undefined,undefined,adc],[],false,3)
+  assert.equal(picks[0].id,'Ashe')
+  assert.equal(picks.find(x=>x.id==='Sivir')?.fit?.label,'원거리 딜러')
+})

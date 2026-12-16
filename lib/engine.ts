@@ -132,8 +132,14 @@ export function rankCandidates(list: Champ[], data: Data, pro: Pro, used: string
       const opponent = (ban ? ours : theirs)[r]
       const gap = pressure(player, opponent)
       const rankEffect = ban ? gap : -gap
-      score += form + rankEffect
+      score += form + rankEffect + (ban ? 0 : Math.max(0,form)*.6)
       if (gap) reasons.push(player?.tier + ' vs ' + opponent?.tier + ' · ' + (ban ? '상대 주력 위협' : '안정적인 숙련 픽') + ' ' + (rankEffect > 0 ? '+' : '') + rankEffect)
+    }
+    const style = !ban && player?.style
+    const fit = style && c.tags[0] === style.tag ? style : undefined
+    if (fit) {
+      score += Math.min(5,fit.count * 1.5)
+      reasons.push('동일 라인 최근 ' + fit.total + '전 중 ' + fit.count + '전 ' + fit.label + ' 플레이')
     }
     const tactic=tactical(c,ban?enemy:ally,ban?ally:enemy,ban)
     score+=tactic.bonus
@@ -174,7 +180,7 @@ export function rankCandidates(list: Champ[], data: Data, pro: Pro, used: string
     const duel = fixed && pair && pair.n >= 30 ? {
       n: pair.n, lift: counter, rate: clamp((wr - smooth(base[key(fixed.id,r)], .5, 200) + .5 + counter) * 100) / 100
     } : undefined
-    candidates.push({ id, r, duel, tier, target, short, personal: Boolean(level || form), score: clamp(score), reasons, estimate, n, category, delta: null as number | null })
+    candidates.push({ id, r, duel, tier, target, short, fit, personal: Boolean(level || form), score: clamp(score), reasons, estimate, n, category, delta: null as number | null })
   }
   for (const r of free) {
     const options = candidates.filter(x => x.r === r && x.estimate !== null)

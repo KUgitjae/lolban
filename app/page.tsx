@@ -96,16 +96,13 @@ export default function Page() {
   const rec = useMemo(() => tab===0 && mine ? recommend(list, data, pro, used, team(d, d.side), team(d, other), players(d.side), players(other), ban, selectedRole,hasMeta ? undefined : live) : [], [list, data, pro, state, selectedRole,live,tab,personal.players])
   const targets = openTargets(lineup(other), lineup(d.side))
   const watched = targets.find(p => p.id === watch) ?? targets[0]
-  const boards = useMemo(() => {
-    if (tab !== 0) return {}
-    return Object.fromEntries(sides.map(side => {
-      const rival = side === d.side ? other : d.side
-      const ranked = team(d,side).length === 5 ? [] : rankCandidates(list, data, pro, used,
-        team(d,side), team(d,rival), players(side), players(rival), false, -1, hasMeta ? undefined : live)
-      return [side, laneOptions(ranked, lineup(rival), list)]
-    }))
-  }, [tab, d, list, data, pro, personal.players, live, hasMeta])
-  const counters = watched ? boards[d.side]?.[watched.role] || [] : []
+  const options = useMemo(() => {
+    if (tab !== 0 || team(d,d.side).length === 5) return []
+    const ranked = rankCandidates(list,data,pro,used,team(d,d.side),team(d,other),
+      players(d.side),players(other),false,-1,hasMeta ? undefined : live)
+    return laneOptions(ranked,lineup(other),list)
+  }, [tab,d,list,data,pro,personal.players,live,hasMeta])
+  const counters = watched ? options[watched.role] || [] : []
   function explain(x: ReturnType<typeof recommend>[number]) {
     const rival = lineup(other).find(p => p.role === x.r)
     if (x.target) return ban
@@ -153,7 +150,8 @@ export default function Page() {
         info={personal} data={data} opposite={lineup(side === other ? d.side : other)} version={v} picks={lineup(side)} used={used} name={name} />
       </aside>
       <LaneBoard own={side === d.side} side={side} raw={picks} picks={lineup(side)} enemy={lineup(side===other?d.side:other)}
-        assign={(id,r) => update(assignLane(d,side,lineup(side),id,r))} options={boards[side]} list={list} version={v} canPick={turn === side} choose={choose}/>
+        assign={(id,r) => update(assignLane(d,side,lineup(side),id,r))} ids={side === 'B' ? slots.slice(0,5) : slots.slice(5)} info={personal}
+        options={side === d.side ? options : []} list={list} version={v} canPick={turn === side} choose={choose}/>
     </div>
   }
   function teamRate(side: string) {

@@ -7,7 +7,10 @@ export type Account = {
   mains: { championId: number, championLevel: number, championPoints: number }[] | null
 }
 export type Form = { championId: number, role: number, win: boolean }[]
+const classes: Record<string,string> = {Mage:'마법사',Tank:'탱커',Assassin:'암살자',Marksman:'원거리 딜러',Support:'서포터',Fighter:'전사'}
 export type Profile = {
+  style?: { tag:string, label:string, count:number, total:number }
+  favorite?: { name:string, count:number }
   name: string, pools: Record<string, number>, tier?: string,
   mastery?: Record<string, number>, evidence?: Record<string, string>, recent?: Record<string, number>
 }
@@ -51,7 +54,18 @@ export function profileFor(name: string, role: number, account: Account | undefi
     }
     evidence[key] = notes.join(' · ')
   }
-  return { name, pools, mastery, tier: account?.tier, evidence, recent }
+  const played = laneGames.map(g=>roster.get(g.championId)).filter((c): c is Champ=>!!c)
+  const tally = (keys:string[]) => {
+    const counts = new Map<string,number>()
+    for (const key of keys) counts.set(key,(counts.get(key)||0)+1)
+    return [...counts].sort((a,b)=>b[1]-a[1])[0]
+  }
+  const top = tally(played.map(c=>c.name))
+  const favorite = top && {name:top[0], count:top[1]}
+  const common = tally(played.map(c=>c.tags[0]).filter(Boolean))
+  const style = common && common[1]>=2 && common[1]>laneGames.length/2
+    ? {tag:common[0],label:classes[common[0]] || common[0],count:common[1],total:laneGames.length} : undefined
+  return { name, pools, mastery, favorite, style, tier: account?.tier, evidence, recent }
 }
 
 // Only rank players with champion-specific evidence in the open lane.
