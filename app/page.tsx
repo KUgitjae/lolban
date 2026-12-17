@@ -16,7 +16,7 @@ import { rankCandidates, recommend, currentMeta, confidence, smooth, type Pro } 
 import type { Data } from '../lib/stats'
 import Grid, { Portrait } from './Grid'
 import { useRoster } from './roster'
-import Scout from './Scout'
+import Champions from './Champions'
 
 const empty = { draft: initial, members: seedMembers([]), seeded: true, slots: Array(10).fill('') as string[] }
 const key = 'lolban-v2'
@@ -319,7 +319,7 @@ export default function Page() {
     })} version={v} ids={members} change={ids => save({
       ...state, members: ids, slots: slots.map(id => ids.includes(id) ? id : '')
     })} /><div className="tools"><button onClick={() => open(0)}>밴픽으로</button></div></>}
-    {tab === 2 && <Scout members={members} version={v} list={list} data={data} pro={pro} />}
+    {tab === 2 && <Champions version={v} list={list} data={data} error={error} />}
     {tab !== -1 && <div className="tools"><button onClick={() => open(-1)}>홈으로</button></div>}
     <footer>{pro.sources?.map((url, i) => <a href={url} key={url}>경기 {i + 1}　</a>)}LOL BAN isn’t endorsed by Riot Games and doesn’t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</footer></main>
 }

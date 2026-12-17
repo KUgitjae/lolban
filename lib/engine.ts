@@ -16,6 +16,17 @@ export function currentMeta(data: Data, version: string, now = Date.now()) {
   return data.currentOnly && data.games >= 300 && data.patch === version.split('.').slice(0, 2).join('.') && age >= 0 && age < 48 * 3600000
 }
 
+export function championTier(data:Data,id:string,role:number,ban=false) {
+  const stat = data.base?.[key(id,role)]
+  if (!data.currentOnly || !(data.games>=300 && stat?.n>=30)) return
+  const meta = clamp(50 + (smooth(stat,.5,200)-.5)*500)
+  const presence = clamp(500 * stat.n / (2 * data.games))
+  const pressure = clamp(300 * (data.bans?.[id] || 0) / data.games)
+  const power = ban ? .35 * meta + .25 * presence + .4 * pressure
+                    : .55 * meta + .35 * presence + .1 * pressure
+  return {power, tier:power >= 70 ? 'S' : power >= 55 ? 'A' : power >= 40 ? 'B' : 'C', stat}
+}
+
 export function rankCandidates(list: Champ[], data: Data, pro: Pro, used: string[], ally: Pick[], enemy: Pick[], ours: (Profile | undefined)[], theirs: (Profile | undefined)[], ban: boolean, focus = -1, live?: Data) {
   const base = data.base || {}, pairs = data.pairs || {}, pc = pro.counts || {}
   ally=infer(ally,data)
@@ -153,12 +164,10 @@ export function rankCandidates(list: Champ[], data: Data, pro: Pro, used: string
     reasons.push(...tactic.reasons)
     // Shrink small win samples toward 50%. Ban pressure matters more on ban turns.
     let tier = ''
-    if (data.currentOnly && data.games >= 300 && s?.n >= 30) {
-      const presence = clamp(500 * s.n / (2 * data.games))
-      const pressure = clamp(300 * (data.bans[id] || 0) / data.games)
-      const power = ban ? .35 * meta + .25 * presence + .4 * pressure
-                        : .55 * meta + .35 * presence + .1 * pressure
-      tier = power >= 70 ? 'S' : power >= 55 ? 'A' : power >= 40 ? 'B' : 'C'
+    const rating = championTier(data,id,r,ban)
+    if (rating) {
+      const {power} = rating
+      tier = rating.tier
       score += (power - 35) * .4
       reasons.push('KR ' + tier + '티어 · 라인 ' + s.n + '픽')
     }

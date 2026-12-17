@@ -13,9 +13,7 @@ http://localhost:3000 에서 멤버 관리 → Riot ID(게임 이름#태그) 저
 ## Riot 키와 KR 통계
 https://developer.riotgames.com/ 에서 로그인하고 Development API Key를 발급합니다.
 .env.example을 .env.local로 복사한 뒤 메모장으로 .env.local을 열어 RIOT_API_KEY= 뒤에 키를 붙입니다.
-맞라이너 분석을 로컬에서 쓸 때만 ENABLE_SCOUT=true 로 변경하고 개발 서버를 재시작합니다.
-서버가 본인과 상대의 ID를 Riot으로 보내고 최근 솔로랭크 각 10경기에서 선택한 라인을 비교합니다.
-서버 메모리 한도는 여러 인스턴스 간 공유되지 않으므로 공개 배포에서는 비활성화하세요.
+프로필과 최근 경기 조회를 사용하려면 ENABLE_SCOUT=true로 변경하고 개발 서버를 재시작합니다.
 개발 키 만료 시 갱신합니다. NEXT_PUBLIC_ 접두사는 사용하지 않습니다.
 
 ```powershell

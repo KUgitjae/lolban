@@ -1,7 +1,7 @@
 export default function Home({go,members,turn}:{go:(i:number)=>void,members:number,turn:number}){
  const cards=[
  ['멤버 관리','Riot ID 저장 및 팀 배정',members+'명 저장','Thresh'],
- ['맞라이너 분석','두 Riot ID 비교와 연습 추천','최근 솔로랭크','Yasuo'],
+ ['라인별 챔피언','포지션별 픽 목록과 티어 보기','챔피언 도감','Yasuo'],
  ]
  return <div className="home">
  <section className="hero">
