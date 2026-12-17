@@ -1,4 +1,5 @@
 'use client'
+import Reaction from './Reaction'
 import { seedMembers } from '../lib/members'
 import Members, { riotId } from './Members'
 import { useDraftPlayers } from './useDraftPlayers'
@@ -207,13 +208,13 @@ export default function Page() {
   }
   return <main className={tab === 0 ? 'draft' : ''}><header><button type="button" className="logo" aria-label="LOL BAN 홈으로" onClick={() => open(-1)}>◈ LOL BAN</button><small>KR　{v}</small></header>
     {tab===-1&&<Home go={open} turn={d.history.length || series.length} members={members.length}/>}
-    <div className="notice" title={status}>{warning} {error ? '챔피언 다운로드 실패 · 연결 후 새로고침' : !v ? '챔피언 불러오는 중…' :
+    {tab !== 3 && <div className="notice" title={status}>{warning} {error ? '챔피언 다운로드 실패 · 연결 후 새로고침' : !v ? '챔피언 불러오는 중…' :
       hasMeta ? data.source + ' · 패치 ' + data.patch + ' · ' + data.games + '경기 · ' + new Date(data.collectedAt!).toLocaleDateString('ko-KR') + ' 집계 · 자체 티어'
       : '현 패치 300경기 이상 최신 집계 없음 · ' + (live?.games ? '최근 KR ' + live.games + '경기 참고' : '역할·조합 기반 추천')}
       {pro.games ? ' · 프로 ' + pro.games + '경기' : ''}
       {personal.status && <span className="personal-status"> · {personal.status}</span>}
       {!!personal.failed.length && <button className="retry-profile" title={personal.failed.join(', ')} onClick={personal.retry}>조회 실패 {personal.failed.length}명 · 재시도</button>}
-    </div>
+    </div>}
     {tab === 0 && <>
       <div className="tools">
         <button onClick={() => open(1)}>멤버 관리 · {members.length}명</button>
@@ -320,6 +321,7 @@ export default function Page() {
       ...state, members: ids, slots: slots.map(id => ids.includes(id) ? id : '')
     })} /><div className="tools"><button onClick={() => open(0)}>밴픽으로</button></div></>}
     {tab === 2 && <Champions version={v} list={list} data={data} error={error} />}
+    {tab === 3 && <Reaction />}
     {tab !== -1 && <div className="tools"><button onClick={() => open(-1)}>홈으로</button></div>}
     <footer>{pro.sources?.map((url, i) => <a href={url} key={url}>경기 {i + 1}　</a>)}LOL BAN isn’t endorsed by Riot Games and doesn’t reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</footer></main>
 }
